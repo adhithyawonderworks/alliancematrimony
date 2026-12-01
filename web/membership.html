@@ -81,16 +81,7 @@
       </form>
 
       <div id="payment-section" hidden style="margin-top:20px; text-align:center;">
-        <div id="qr-container" hidden>
-          <p style="color:var(--muted); font-size:14px; margin-bottom:12px;">Scan to pay with any UPI app</p>
-          <img id="upi-qr" src="upi_qr.jpeg" alt="UPI QR Code" style="max-width:200px; border-radius:12px;" />
-          <p style="color:var(--muted); font-size:12px; margin-top:12px;">Then log in to the app with your registered email or mobile.</p>
-        </div>
-        <div id="mobile-container" hidden>
-          <p style="color:var(--muted); font-size:14px; margin-bottom:12px;">Opening UPI payment app...</p>
-          <p style="color:var(--gold); font-size:13px;">If the app doesn't open, tap below:</p>
-          <button id="upi-fallback" type="button" style="margin-top:10px; padding:12px 20px; background:linear-gradient(135deg,#c8556a,#e8a87c);">Open UPI Payment</button>
-        </div>
+        <p style="color:var(--gold); font-size:14px;">Opening payment page...</p>
       </div>
       <div class="msg" id="msg" role="status"></div>
       <p class="note" id="payment-note">Complete payment and then log in to the app with the same email address or mobile number.</p>
@@ -112,9 +103,6 @@
       var msg = document.getElementById('msg');
       var pay = document.getElementById('pay');
       var paymentSection = document.getElementById('payment-section');
-      var qrContainer = document.getElementById('qr-container');
-      var mobileContainer = document.getElementById('mobile-container');
-      var upiFallback = document.getElementById('upi-fallback');
       var currentOrderRef = '';
 
       var isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
@@ -189,12 +177,12 @@
         window.location.href = upiUrl;
       }
 
+      function openPaymentPage() {
+        window.open('upi-payment.html', 'UPIPayment', 'width=600,height=800,resizable=1,scrollbars=1');
+      }
+
       document.getElementById('phone').addEventListener('input', function (event) {
         event.target.value = event.target.value.replace(/\D/g, '').slice(0, 10);
-      });
-
-      upiFallback.addEventListener('click', function () {
-        openUpiLink();
       });
 
       document.getElementById('form').addEventListener('submit', async function (event) {
@@ -212,12 +200,9 @@
           say('');
           paymentSection.hidden = false;
           if (isMobile) {
-            qrContainer.hidden = true;
-            mobileContainer.hidden = false;
             setTimeout(openUpiLink, 500);
           } else {
-            qrContainer.hidden = false;
-            mobileContainer.hidden = true;
+            openPaymentPage();
           }
         } catch (error) {
           fail(error.message || 'Unable to process. Please try again.');
