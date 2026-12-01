@@ -17,7 +17,7 @@ serve(async (req) => {
   }
 
   try {
-    const { email, phone, firstname } = await req.json();
+    const { email, phone } = await req.json();
 
     if (!email && !phone) {
       return json({ error: 'Email or phone is required' }, 400);
@@ -25,53 +25,36 @@ serve(async (req) => {
 
     const admin = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Find user
-    let user = null;
-    if (email) {
-      const { data: users } = await admin
-        .from('auth.users')
-        .select('id')
-        .eq('email', email.toLowerCase())
-        .single();
-      if (users) user = users;
-    }
+    // Create premium purchase record (without checking if user exists - they'll match later on signup/login)
+    const orderRef = `UPI-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    const expiresAt = new Date(Date.now() + 5 * 365 * 24 * 60 * 60 * 1000).toISOString();
 
-    if (!user && phone) {
-      const { data: profile } = await admin
-        .from('matrimony_profiles')
-        .select('user_id')
-        .eq('phone_number', phone)
-        .single();
-      if (profile) {
-        user = { id: profile.user_id };
-      }
-    }
-
-    // Insert premium purchase record (auto-approve)
-    const { error: insertError } = await admin.from('premium_purchases').insert({
-      user_id: user?.id || null,
+    const { data, error: insertError } = await admin.from('premium_purchases').insert({
+      email: email ? email.toLowerCase() : null,
+      phone: phone || null,
       amount: 1199.00,
       currency: 'INR',
       status: 'completed',
       payment_method: 'upi',
-      order_reference: `UPI-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      order_reference: orderRef,
       purchased_at: new Date().toISOString(),
-      expires_at: new Date(Date.now() + 5 * 365 * 24 * 60 * 60 * 1000).toISOString(),
-    });
+      expires_at: expiresAt,
+    }).select().single();
 
     if (insertError) {
       console.error('Insert error:', insertError);
-      return json({ error: 'Failed to activate membership', details: insertError.message }, 500);
+      return json({ error: 'Failed to process', details: insertError.message }, 500);
     }
 
     return json({
-      message: 'Membership activated',
-      user_id: user?.id,
+      message: 'Ready for payment',
+      order_reference: orderRef,
       email,
       phone,
     }, 200);
   } catch (error) {
     console.error('Activate membership error:', error);
-    return json({ error: 'Unable to activate membership', details: error.message }, 500);
+    return json({ error: 'Unable to process', details: error.message }, 500);
   }
 });
+
