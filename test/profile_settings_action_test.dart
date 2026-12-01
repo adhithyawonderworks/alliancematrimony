@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:adithyamatrimony/presentation/my_profile_screen/my_profile_screen.dart';
 import 'package:adithyamatrimony/presentation/my_profile_screen/widgets/profile_hero_widget.dart';
+import 'package:adithyamatrimony/presentation/my_profile_screen/widgets/profile_info_section_widget.dart';
 
 void main() {
   testWidgets('profile hero settings action callback fires when settings icon is tapped', (tester) async {
@@ -51,6 +52,30 @@ void main() {
     );
 
     await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pump();
+
+    expect(tapped, isTrue);
+  });
+
+  testWidgets('family section edit action invokes its callback', (tester) async {
+    var tapped = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ProfileInfoSectionWidget(
+            title: 'Family Details',
+            icon: Icons.family_restroom_rounded,
+            fields: const [],
+            onEdit: () => tapped = true,
+          ),
+        ),
+      ),
+    );
+
+    final editButton = find.byTooltip('Edit Family Details');
+    expect(editButton, findsOneWidget);
+    await tester.tap(editButton);
     await tester.pump();
 
     expect(tapped, isTrue);

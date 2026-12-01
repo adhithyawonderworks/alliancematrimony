@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:adithyamatrimony/theme/app_colors.dart';
 
 class ProfileCompletenessWidget extends StatefulWidget {
   final int percent;
@@ -30,6 +31,20 @@ class _ProfileCompletenessWidgetState extends State<ProfileCompletenessWidget>
   }
 
   @override
+  void didUpdateWidget(covariant ProfileCompletenessWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.percent != widget.percent) {
+      _progressAnim = Tween<double>(
+        begin: _progressAnim.value,
+        end: widget.percent / 100,
+      ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+      _controller
+        ..reset()
+        ..forward();
+    }
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();
@@ -42,9 +57,9 @@ class _ProfileCompletenessWidgetState extends State<ProfileCompletenessWidget>
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFF1E1520),
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0x1AFFFFFF), width: 1),
+          border: Border.all(color: AppColors.line10, width: 1),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -52,13 +67,13 @@ class _ProfileCompletenessWidgetState extends State<ProfileCompletenessWidget>
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
+                Text(
                   'Profile Completeness',
                   style: TextStyle(
                     fontFamily: 'Plus Jakarta Sans',
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFFEEE0F0),
+                    color: AppColors.text,
                   ),
                 ),
                 AnimatedBuilder(
@@ -83,7 +98,7 @@ class _ProfileCompletenessWidgetState extends State<ProfileCompletenessWidget>
                 child: LinearProgressIndicator(
                   value: _progressAnim.value,
                   minHeight: 6,
-                  backgroundColor: const Color(0x1AFFFFFF),
+                  backgroundColor: AppColors.line10,
                   valueColor: const AlwaysStoppedAnimation<Color>(
                     Color(0xFFC8556A),
                   ),
@@ -95,10 +110,10 @@ class _ProfileCompletenessWidgetState extends State<ProfileCompletenessWidget>
               widget.percent < 100
                   ? 'Complete your profile to get more matches'
                   : 'Your profile is 100% complete!',
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Plus Jakarta Sans',
                 fontSize: 11,
-                color: Color(0xFF9A8A9E),
+                color: AppColors.muted,
               ),
             ),
           ],

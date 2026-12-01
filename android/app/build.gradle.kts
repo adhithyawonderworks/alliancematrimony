@@ -16,8 +16,15 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.bnwdevs.alliancematrimony"
-    compileSdk = 36
-    ndkVersion = flutter.ndkVersion
+    compileSdk = 37
+    // NDK r28+ builds 16 KB page-size aligned native libraries.
+    ndkVersion = "28.2.13676358"
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
+    }
 
     signingConfigs {
         create("release") {
@@ -45,16 +52,21 @@ android {
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appName"] = "Alliance Matrimony"
     }
 
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("release")
-            isMinifyEnabled = false
-            isShrinkResources = false
-            // Skip native debug symbol extraction; avoids AGP strip failures on low-memory machines.
+        isMinifyEnabled = true
+        isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+            // Keep symbol tables for Flutter's release AAB verification without full debug info.
             ndk {
-                debugSymbolLevel = "none"
+                debugSymbolLevel = "SYMBOL_TABLE"
             }
         }
     }
@@ -75,4 +87,5 @@ dependencies {
     implementation("androidx.multidex:multidex:2.0.1")
     implementation("com.google.android.material:material:1.13.0")
     implementation("androidx.concurrent:concurrent-futures:1.3.0")
+    implementation("com.android.installreferrer:installreferrer:2.2")
 }

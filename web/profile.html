@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>View an Alliance Matrimony profile</title>
+    <style>
+      body { font: 16px system-ui, sans-serif; background: #f9f4f4; color: #281d2b; margin: 0; }
+      main { max-width: 32rem; margin: 10vh auto; padding: 1.5rem; }
+      a { display: block; padding: 1rem; margin: 1rem 0; text-align: center; border-radius: .6rem; background: #c8556a; color: white; text-decoration: none; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Alliance Matrimony profile</h1>
+      <p id="message">Open the profile in the app, or install the app from Google Play.</p>
+      <a id="open" hidden>Open profile</a>
+      <a id="install" hidden>Install from Google Play</a>
+    </main>
+    <script>
+      const code = (new URLSearchParams(location.search).get('code') || '').trim().toUpperCase();
+      if (/^ALMA[0-9]{7}$/.test(code)) {
+        const open = document.getElementById('open');
+        open.href = 'alliancematrimony://profile/guest-profile?code=' + encodeURIComponent(code);
+        open.hidden = false;
+        const install = document.getElementById('install');
+        install.href = 'https://play.google.com/store/apps/details?id=com.bnwdevs.alliancematrimony&referrer=' +
+          encodeURIComponent('profile=' + code);
+        install.hidden = false;
+      } else {
+        document.getElementById('message').textContent = 'This profile link is invalid.';
+      }
+    </script>
+  </body>
+</html>

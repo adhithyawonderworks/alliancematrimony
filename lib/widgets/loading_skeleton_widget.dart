@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:adithyamatrimony/theme/app_colors.dart';
 
 class LoadingSkeletonWidget extends StatefulWidget {
   final double width;
@@ -53,10 +54,10 @@ class _LoadingSkeletonWidgetState extends State<LoadingSkeletonWidget>
             gradient: LinearGradient(
               begin: Alignment.centerLeft,
               end: Alignment.centerRight,
-              colors: const [
-                Color(0xFF2A1E2E),
-                Color(0xFF3A2E40),
-                Color(0xFF2A1E2E),
+              colors: [
+                AppColors.surfaceHigh,
+                AppColors.border,
+                AppColors.surfaceHigh,
               ],
               stops: [
                 (_shimmer.value - 0.3).clamp(0.0, 1.0),
@@ -78,7 +79,7 @@ class ProfileCardSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF1E1520),
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(

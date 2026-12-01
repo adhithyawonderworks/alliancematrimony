@@ -25,34 +25,73 @@ Deno.serve(async (request) => {
   const merchantSalt = Deno.env.get('PAYU_MERCHANT_SALT');
   if (!merchantKey || !merchantSalt) return json({ error: 'PayU is not configured' }, 500);
 
-  const authorization = request.headers.get('Authorization');
-  if (!authorization?.startsWith('Bearer ')) return json({ error: 'Authentication required' }, 401);
-
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
-    const userClient = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: authorization } },
-    });
-    const {
-      data: { user },
-      error: userError,
-    } = await userClient.auth.getUser();
-    if (userError || !user) return json({ error: 'Authentication required' }, 401);
-
     const body = await request.json();
-    const amount = Number(body.amount);
+    const websiteMembership = body.websiteMembership === true;
+    let userId: string | null = null;
+    let firstname = String(body.firstname ?? '').trim().slice(0, 60);
+    let email = String(body.email ?? '').trim().toLowerCase().slice(0, 60);
+    let phone = String(body.phone ?? '').trim();
+    let referralCode = String(body.referralCode ?? '').trim().slice(0, 64);
+
+    if (websiteMembership) {
+      phone = phone.replace(/\D/g, '').slice(-10);
+      if (
+        firstname.length < 2 ||
+        !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ||
+        !/^[6-9]\d{9}$/.test(phone)
+      ) {
+        return json({ error: 'Enter a valid name, email, and mobile number' }, 400);
+      }
+    } else {
+      const authorization = request.headers.get('Authorization');
+      if (!authorization?.startsWith('Bearer ')) {
+        return json({ error: 'Authentication required' }, 401);
+      }
+      const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
+      const userClient = createClient(supabaseUrl, anonKey, {
+        global: { headers: { Authorization: authorization } },
+      });
+      const {
+        data: { user },
+        error: userError,
+      } = await userClient.auth.getUser();
+      if (userError || !user) return json({ error: 'Authentication required' }, 401);
+      userId = user.id;
+      firstname ||= String(user.user_metadata?.full_name ?? 'Alliance Member');
+      email ||= String(user.email ?? '').toLowerCase();
+    }
+
+    const amount = websiteMembership ? 1199 : Number(body.amount);
     if (!Number.isFinite(amount) || amount < 1) {
       return json({ error: 'Invalid amount' }, 400);
     }
 
-    const productinfo = 'Alliance Matrimony Premium';
-    const firstname = String(body.firstname ?? 'Alliance Member').slice(0, 60);
-    const email = String(body.email ?? user.email ?? '').slice(0, 60);
-    const phone = String(body.phone ?? '').slice(0, 20);
+    const productinfo = websiteMembership
+      ? 'Alliance Matrimony Membership'
+      : 'Alliance Matrimony Premium';
     const amountStr = amount.toFixed(2);
     const txnid = `AM${Date.now()}${crypto.randomUUID().slice(0, 8)}`;
-    const udf1 = user.id; // carries the user id through PayU's redirect flow
+    const udf1 = websiteMembership ? 'website_membership' : userId!;
+
+    if (websiteMembership) {
+      const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+      if (!serviceRoleKey) {
+        return json({ error: 'Membership checkout is not configured' }, 500);
+      }
+      const admin = createClient(supabaseUrl, serviceRoleKey);
+      const { error } = await admin.from('membership_orders').insert({
+        txnid,
+        full_name: firstname,
+        email,
+        phone,
+        referral_code: referralCode,
+        amount_inr: amount,
+        status: 'pending',
+      });
+      if (error) throw error;
+    }
 
     const hashSequence = [
       merchantKey,
@@ -75,7 +114,15 @@ Deno.serve(async (request) => {
     ].join('|');
     const hash = await sha512Hex(hashSequence);
 
-    const appBaseUrl = Deno.env.get('APP_BASE_URL') ?? '';
+    let appBaseUrl = Deno.env.get('APP_BASE_URL') ?? '';
+    if (websiteMembership) {
+      const returnUrl = new URL('https://www.alliancematrimony.online/payment-success.html');
+      returnUrl.searchParams.set('email', email);
+      if (body.profileCompletion === true) {
+        returnUrl.searchParams.set('complete_profile', '1');
+      }
+      appBaseUrl = returnUrl.toString();
+    }
     const callbackUrl = `${supabaseUrl}/functions/v1/payu-callback?app_base_url=${encodeURIComponent(appBaseUrl)}`;
     const payuEnv = Deno.env.get('PAYU_ENV') ?? 'test';
     const action =

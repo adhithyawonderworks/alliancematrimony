@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:adithyamatrimony/theme/app_colors.dart';
 
 class EmptyStateWidget extends StatelessWidget {
   final IconData icon;
@@ -37,7 +38,7 @@ class EmptyStateWidget extends StatelessWidget {
             Text(
               title,
               style: theme.textTheme.titleMedium?.copyWith(
-                color: const Color(0xFFEEE0F0),
+                color: AppColors.text,
               ),
               textAlign: TextAlign.center,
             ),
@@ -45,7 +46,7 @@ class EmptyStateWidget extends StatelessWidget {
             Text(
               subtitle,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: const Color(0xFF9A8A9E),
+                color: AppColors.muted,
               ),
               textAlign: TextAlign.center,
             ),

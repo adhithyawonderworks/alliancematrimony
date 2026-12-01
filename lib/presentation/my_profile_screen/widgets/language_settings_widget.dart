@@ -1,6 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../../../services/app_localizations.dart';
+import '../../../widgets/confirm_language_change.dart';
+import 'package:adithyamatrimony/theme/app_colors.dart';
+
+Future<void> showAppLanguagePicker(BuildContext context) =>
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _LanguagePickerSheet(localizations: AppLocalizations()),
+    );
 
 class LanguageSettingsWidget extends StatefulWidget {
   final VoidCallback? onSettingsTap;
@@ -31,14 +43,7 @@ class _LanguageSettingsWidgetState extends State<LanguageSettingsWidget> {
   }
 
   void _showLanguagePicker() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFF1E1520),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => _LanguagePickerSheet(localizations: _localizations),
-    );
+    showAppLanguagePicker(context);
   }
 
   @override
@@ -46,9 +51,9 @@ class _LanguageSettingsWidgetState extends State<LanguageSettingsWidget> {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E1520),
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0x1AFFFFFF), width: 1),
+        border: Border.all(color: AppColors.line10, width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -57,45 +62,45 @@ class _LanguageSettingsWidgetState extends State<LanguageSettingsWidget> {
             onTap: widget.onSettingsTap,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
             child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Row(
-              children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFC8556A).withAlpha(31),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(
-                    Icons.language_rounded,
-                    size: 16,
-                    color: Color(0xFFC8556A),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    _localizations.get('settings'),
-                    style: const TextStyle(
-                      fontFamily: 'Plus Jakarta Sans',
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFFEEE0F0),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Row(
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFC8556A).withAlpha(31),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(
+                      Icons.language_rounded,
+                      size: 16,
+                      color: Color(0xFFC8556A),
                     ),
                   ),
-                ),
-                if (widget.onSettingsTap != null)
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    size: 18,
-                    color: Color(0xFF6B5870),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _localizations.get('settings'),
+                      style: TextStyle(
+                        fontFamily: 'Plus Jakarta Sans',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.text,
+                      ),
+                    ),
                   ),
-              ],
-            ),
+                  if (widget.onSettingsTap != null)
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: AppColors.muted2,
+                    ),
+                ],
+              ),
             ),
           ),
-          const Divider(color: Color(0x1AFFFFFF), height: 1),
+          Divider(color: AppColors.line10, height: 1),
           InkWell(
             onTap: _showLanguagePicker,
             borderRadius: const BorderRadius.vertical(
@@ -105,10 +110,10 @@ class _LanguageSettingsWidgetState extends State<LanguageSettingsWidget> {
               padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.translate_rounded,
                     size: 18,
-                    color: Color(0xFF9A8A9E),
+                    color: AppColors.muted,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -117,11 +122,11 @@ class _LanguageSettingsWidgetState extends State<LanguageSettingsWidget> {
                       children: [
                         Text(
                           _localizations.get('app_language'),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'Plus Jakarta Sans',
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFFEEE0F0),
+                            color: AppColors.text,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -138,9 +143,9 @@ class _LanguageSettingsWidgetState extends State<LanguageSettingsWidget> {
                       ],
                     ),
                   ),
-                  const Icon(
+                  Icon(
                     Icons.chevron_right_rounded,
-                    color: Color(0xFF9A8A9E),
+                    color: AppColors.muted,
                     size: 20,
                   ),
                 ],
@@ -173,7 +178,7 @@ class _LanguagePickerSheetState extends State<_LanguagePickerSheet> {
           width: 40,
           height: 4,
           decoration: BoxDecoration(
-            color: const Color(0x33FFFFFF),
+            color: AppColors.line20,
             borderRadius: BorderRadius.circular(2),
           ),
         ),
@@ -190,18 +195,18 @@ class _LanguagePickerSheetState extends State<_LanguagePickerSheet> {
               const SizedBox(width: 10),
               Text(
                 widget.localizations.get('select_language'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Plus Jakarta Sans',
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFFEEE0F0),
+                  color: AppColors.text,
                 ),
               ),
             ],
           ),
         ),
         const SizedBox(height: 12),
-        const Divider(color: Color(0x1AFFFFFF), height: 1),
+        Divider(color: AppColors.line10, height: 1),
         Flexible(
           child: ListView(
             shrinkWrap: true,
@@ -209,10 +214,15 @@ class _LanguagePickerSheetState extends State<_LanguagePickerSheet> {
             children: AppLanguage.values.map((lang) {
               final isSelected = widget.localizations.currentLanguage == lang;
               return InkWell(
-                onTap: () {
-                  widget.localizations.setLanguage(lang);
-                  setState(() {});
+                onTap: () async {
+                  final confirmed = await confirmLanguageChange(
+                    context,
+                    widget.localizations.currentLanguage,
+                    lang,
+                  );
+                  if (!confirmed || !context.mounted) return;
                   Navigator.pop(context);
+                  widget.localizations.setLanguage(lang);
                 },
                 child: Container(
                   padding: const EdgeInsets.symmetric(
@@ -232,7 +242,7 @@ class _LanguagePickerSheetState extends State<_LanguagePickerSheet> {
                         decoration: BoxDecoration(
                           color: isSelected
                               ? const Color(0xFFC8556A).withAlpha(31)
-                              : const Color(0x1AFFFFFF),
+                              : AppColors.line10,
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Center(
@@ -247,7 +257,7 @@ class _LanguagePickerSheetState extends State<_LanguagePickerSheet> {
                               fontWeight: FontWeight.w700,
                               color: isSelected
                                   ? const Color(0xFFC8556A)
-                                  : const Color(0xFF9A8A9E),
+                                  : AppColors.muted,
                             ),
                           ),
                         ),
@@ -266,17 +276,17 @@ class _LanguagePickerSheetState extends State<_LanguagePickerSheet> {
                                     ? FontWeight.w700
                                     : FontWeight.w500,
                                 color: isSelected
-                                    ? const Color(0xFFEEE0F0)
-                                    : const Color(0xFFCCBDD0),
+                                    ? AppColors.text
+                                    : AppColors.textSoft,
                               ),
                             ),
                             if (lang != AppLanguage.english)
                               Text(
                                 AppLocalizations.languageCodes[lang]!,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: 'Plus Jakarta Sans',
                                   fontSize: 12,
-                                  color: Color(0xFF9A8A9E),
+                                  color: AppColors.muted,
                                 ),
                               ),
                           ],

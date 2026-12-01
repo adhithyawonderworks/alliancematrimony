@@ -54,10 +54,11 @@
       document.getElementById('text').textContent = ok
         ? (completeProfile
           ? 'Your membership is paid for 5 years. Open the app to continue.'
-          : 'Your membership is paid for 5 years. Install the app and sign up with the same email' + (email ? ' (' + email + ')' : '') + ' and mobile number you paid with.')
+          : 'Your membership is paid for 5 years. Install the app and sign up or log in using the email or mobile number you paid with' + (email ? ' (' + email + ')' : '') + '.')
         : 'We could not confirm your payment. You have not been charged unless your bank says otherwise.';
       if (ok) {
         var link = 'alliancematrimony://signup/sign-up-login-screen?paid=1&email=' + encodeURIComponent(email)
+          + (params.get('referral_code') ? '&referral_code=' + encodeURIComponent(params.get('referral_code')) : '')
           + (completeProfile ? '&complete_profile=1' : '');
         var open = document.getElementById('open-app');
         open.href = link; open.hidden = false;

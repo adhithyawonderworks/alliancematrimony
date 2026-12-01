@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../services/app_localizations.dart';
+import '../../../widgets/confirm_language_change.dart';
+import 'package:adithyamatrimony/theme/app_colors.dart';
 
 class LanguageSelectorWidget extends StatefulWidget {
   const LanguageSelectorWidget({super.key});
@@ -42,20 +44,26 @@ class _LanguageSelectorWidgetState extends State<LanguageSelectorWidget> {
           final lang = languages[i];
           final isSelected = _localizations.currentLanguage == lang;
           return GestureDetector(
-            onTap: () => _localizations.setLanguage(lang),
+            onTap: () async {
+              if (await confirmLanguageChange(
+                context,
+                _localizations.currentLanguage,
+                lang,
+              )) {
+                _localizations.setLanguage(lang);
+              }
+            },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeOutCubic,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(
-                color: isSelected
-                    ? const Color(0xFFC8556A)
-                    : const Color(0x1AFFFFFF),
+                color: isSelected ? const Color(0xFFC8556A) : AppColors.line10,
                 borderRadius: BorderRadius.circular(100),
                 border: Border.all(
                   color: isSelected
                       ? const Color(0xFFC8556A)
-                      : const Color(0x33FFFFFF),
+                      : AppColors.line20,
                   width: 1,
                 ),
               ),
@@ -65,7 +73,7 @@ class _LanguageSelectorWidgetState extends State<LanguageSelectorWidget> {
                   fontFamily: 'Plus Jakarta Sans',
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: isSelected ? Colors.white : const Color(0xFF9A8A9E),
+                  color: isSelected ? Colors.white : AppColors.muted,
                 ),
               ),
             ),

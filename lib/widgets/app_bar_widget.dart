@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:adithyamatrimony/theme/app_colors.dart';
 
 class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
@@ -27,9 +28,9 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
           height: 60 + MediaQuery.of(context).padding.top,
           padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top),
           decoration: BoxDecoration(
-            color: const Color(0xFF120D16).withAlpha(179),
-            border: const Border(
-              bottom: BorderSide(color: Color(0x1AFFFFFF), width: 1),
+            color: AppColors.bg.withAlpha(179),
+            border: Border(
+              bottom: BorderSide(color: AppColors.line10, width: 1),
             ),
           ),
           child: Padding(
@@ -38,58 +39,33 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
               children: [
                 if (leading != null) ...[leading!, const SizedBox(width: 8)],
                 if (showLogo) ...[
-                  Container(
+                  Image.asset(
+                    'assets/images/alliance_app_icon.png',
                     width: 32,
                     height: 32,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFC8556A), Color(0xFFE8A87C)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.favorite_rounded,
-                      size: 18,
-                      color: Colors.white,
-                    ),
+                    fit: BoxFit.contain,
+                    semanticLabel: 'Alliance Matrimony',
                   ),
                   const SizedBox(width: 10),
                 ],
                 Expanded(
                   child: showLogo
-                      ? RichText(
-                          text: const TextSpan(
-                            children: [
-                              TextSpan(
-                                text: 'Alliance Matrimony',
-                                style: TextStyle(
-                                  fontFamily: 'Plus Jakarta Sans',
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFFEEE0F0),
-                                ),
-                              ),
-                              TextSpan(
-                                text: ' Matrimony',
-                                style: TextStyle(
-                                  fontFamily: 'Plus Jakarta Sans',
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w400,
-                                  color: Color(0xFFC8556A),
-                                ),
-                              ),
-                            ],
+                      ? Text(
+                          'Alliance Matrimony',
+                          style: TextStyle(
+                            fontFamily: 'Plus Jakarta Sans',
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.text,
                           ),
                         )
                       : Text(
                           title,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'Plus Jakarta Sans',
                             fontSize: 18,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFFEEE0F0),
+                            color: AppColors.text,
                           ),
                         ),
                 ),

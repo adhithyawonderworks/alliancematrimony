@@ -1,18 +1,26 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/india_location_data.dart';
+import '../../../core/input_validation.dart';
 import '../../../core/profile_relationship_data.dart';
 import '../../../core/religion_caste_data.dart';
+import '../../sign_up_login_screen/widgets/partner_caste_picker.dart';
+import 'package:adithyamatrimony/theme/app_colors.dart';
 
 class EditPreferencesSectionWidget extends StatefulWidget {
   final Map<String, String> initialValues;
+  final String profileGender;
+  final String profileMotherTongue;
   final void Function(Map<String, String> values) onChanged;
 
   const EditPreferencesSectionWidget({
     super.key,
     required this.initialValues,
+    required this.profileGender,
+    this.profileMotherTongue = '',
     required this.onChanged,
   });
 
@@ -23,38 +31,47 @@ class EditPreferencesSectionWidget extends StatefulWidget {
 
 class _EditPreferencesSectionWidgetState
     extends State<EditPreferencesSectionWidget> {
-  late final Map<String, TextEditingController> _controllers;
+  static const _noStatePreference = 'No state preference';
+
   late final TextEditingController _religionOtherController;
-  late final TextEditingController _casteOtherController;
   late final TextEditingController _countryOtherController;
   late final TextEditingController _districtOtherController;
   late final TextEditingController _ageMinController;
   late final TextEditingController _ageMaxController;
-  late final TextEditingController _heightCmController;
-  late final TextEditingController _heightFeetController;
-  late final TextEditingController _heightInchesController;
+  late final TextEditingController _heightFromCmController;
+  late final TextEditingController _heightToCmController;
 
   String _religionMode = 'religion_caste';
-  String? _religionSelection;
-  String? _casteSelection;
+  final Set<String> _religionSelections = {};
+  final Set<String> _casteSelections = {};
   String? _partnerGender;
   String? _partnerMaritalStatus;
+  String? _lookingFor;
   String? _partnerLocationMode;
   String? _partnerState;
   String? _partnerDistrict;
-  String? _partnerCountry;
+  final List<String> _partnerCountries = [];
   String? _partnerLanguage;
   final Set<String> _partnerLanguages = {};
 
-  static final List<String> _ageOptions = List.generate(
-    53,
-    (index) => '${index + 18}',
+  int get _minimumAgeFloor =>
+      widget.profileGender.toLowerCase() == 'female' ? 21 : 18;
+
+  List<String> get _minimumAgeOptions => List.generate(
+    56 - _minimumAgeFloor,
+    (index) => '${index + _minimumAgeFloor}',
   );
-  static const _heightFeetOptions = ['4', '5', '6', '7'];
-  static final List<String> _heightInchOptions = List.generate(
-    12,
-    (index) => '$index',
+
+  static final List<String> _maximumAgeOptions = List.generate(
+    36,
+    (index) => '${index + 25}',
   );
+
+  String _clampAge(String value, int minimum, int maximum) {
+    final age = int.tryParse(value);
+    return age == null ? '' : age.clamp(minimum, maximum).toString();
+  }
+
   static const _religionModes = {
     'religion_caste': 'Religion and caste',
     'religion_only': 'Religion only, no caste preference',
@@ -69,62 +86,77 @@ class _EditPreferencesSectionWidgetState
       r'\d+',
     ).allMatches(initialAgeRange).map((m) => m[0]!).toList();
     final initialHeight = widget.initialValues['partnerHeightRange'] ?? '';
-    final heightCm = RegExp(r'\d+').firstMatch(initialHeight)?.group(0) ?? '';
+    final heightValues = RegExp(
+      r'\d+',
+    ).allMatches(initialHeight).map((match) => match[0]!).toList();
+    final storedHeightCm = widget.initialValues['partnerHeightCm'] ?? '';
+    final storedFeet = int.tryParse(
+      widget.initialValues['partnerHeightFeet'] ?? '',
+    );
+    final storedInches = int.tryParse(
+      widget.initialValues['partnerHeightInches'] ?? '',
+    );
+    final legacyHeightCm = storedHeightCm.isNotEmpty
+        ? storedHeightCm
+        : storedFeet != null || storedInches != null
+        ? (((storedFeet ?? 0) * 12 + (storedInches ?? 0)) * 2.54)
+              .round()
+              .toString()
+        : '';
+    final isUpperHeightBound = initialHeight.toLowerCase().startsWith('up to');
+    final hasFeetNotation =
+        initialHeight.contains("'") || initialHeight.contains('"');
+    final initialHeightFromCm = isUpperHeightBound
+        ? ''
+        : legacyHeightCm.isNotEmpty
+        ? legacyHeightCm
+        : (hasFeetNotation || heightValues.isEmpty ? '' : heightValues.first);
+    final initialHeightToCm = isUpperHeightBound
+        ? (heightValues.isEmpty ? '' : heightValues.first)
+        : (heightValues.length > 1 ? heightValues.last : '');
     final religionValue = widget.initialValues['partnerReligion'] ?? '';
     final casteValue = widget.initialValues['partnerCaste'] ?? '';
     final initialLocationMode =
         widget.initialValues['partnerLocationMode'] ?? '';
 
     _ageMinController = TextEditingController(
-      text:
-          widget.initialValues['partnerAgeMin'] ??
-          (ages.isNotEmpty ? ages.first : ''),
+      text: _clampAge(
+        widget.initialValues['partnerAgeMin'] ??
+            (ages.isNotEmpty ? ages.first : ''),
+        _minimumAgeFloor,
+        55,
+      ),
     );
     _ageMaxController = TextEditingController(
-      text:
-          widget.initialValues['partnerAgeMax'] ??
-          (ages.length > 1 ? ages[1] : ''),
+      text: _clampAge(
+        widget.initialValues['partnerAgeMax'] ??
+            (ages.length > 1 ? ages[1] : ''),
+        25,
+        60,
+      ),
     );
-    _heightCmController = TextEditingController(
-      text: widget.initialValues['partnerHeightCm'] ?? heightCm,
+    _heightFromCmController = TextEditingController(text: initialHeightFromCm);
+    _heightToCmController = TextEditingController(text: initialHeightToCm);
+    _religionSelections.addAll(
+      religionValue
+          .split(',')
+          .map((religion) => religion.trim())
+          .where((religion) => kReligions.contains(religion)),
     );
-    final initialFeet = widget.initialValues['partnerHeightFeet'] ?? '';
-    final initialInches = widget.initialValues['partnerHeightInches'] ?? '';
-    if (initialFeet.isNotEmpty || initialInches.isNotEmpty) {
-      _heightFeetController = TextEditingController(text: initialFeet);
-      _heightInchesController = TextEditingController(text: initialInches);
-    } else {
-      final cm = int.tryParse(heightCm) ?? 0;
-      final totalInches = (cm / 2.54).round();
-      _heightFeetController = TextEditingController(
-        text: cm == 0 ? '' : '${totalInches ~/ 12}',
-      );
-      _heightInchesController = TextEditingController(
-        text: cm == 0 ? '' : '${totalInches % 12}',
-      );
-    }
-    _religionSelection = kReligions.contains(religionValue)
-        ? religionValue
-        : null;
-    _casteSelection = castesFor(_religionSelection).contains(casteValue)
-        ? casteValue
-        : null;
+    _casteSelections.addAll(splitPartnerCastes(casteValue));
     _religionMode =
         widget.initialValues['partnerReligionMode'] ??
         (religionValue.isEmpty
             ? 'any_religion'
             : (casteValue.isEmpty ? 'religion_only' : 'religion_caste'));
     _religionOtherController = TextEditingController(
-      text: _religionSelection == null && religionValue.isNotEmpty
-          ? religionValue
-          : '',
+      text: religionValue
+          .split(',')
+          .map((religion) => religion.trim())
+          .where((religion) => !kReligions.contains(religion))
+          .join(', '),
     );
-    _casteOtherController = TextEditingController(
-      text: _casteSelection == null && casteValue.isNotEmpty ? casteValue : '',
-    );
-    _countryOtherController = TextEditingController(
-      text: widget.initialValues['partnerCountryOther'] ?? '',
-    );
+    _countryOtherController = TextEditingController();
     _districtOtherController = TextEditingController(
       text: widget.initialValues['partnerDistrictOther'] ?? '',
     );
@@ -132,24 +164,30 @@ class _EditPreferencesSectionWidgetState
         kPartnerGenderOptions.contains(widget.initialValues['partnerGender'])
         ? widget.initialValues['partnerGender']
         : 'No preference';
+    _lookingFor =
+        kLookingForOptions.contains(widget.initialValues['lookingFor'])
+        ? widget.initialValues['lookingFor']
+        : kDefaultLookingFor;
     _partnerMaritalStatus =
         kPartnerMaritalOptions.contains(
           widget.initialValues['partnerMaritalStatus'],
         )
         ? widget.initialValues['partnerMaritalStatus']
-        : 'No preference';
+        : 'Single';
     _partnerLocationMode = kPartnerLocationModes.contains(initialLocationMode)
         ? initialLocationMode
         : (widget.initialValues['partnerState']?.isNotEmpty == true
               ? 'India'
               : (widget.initialValues['partnerCountry']?.isNotEmpty == true
                     ? 'Foreign country'
-                    : 'Anywhere in the world'));
+                    : 'India'));
     _partnerState =
         kIndianStatesAndUnionTerritories.contains(
           widget.initialValues['partnerState'],
         )
         ? widget.initialValues['partnerState']
+        : widget.initialValues['partnerState'] == _noStatePreference
+        ? _noStatePreference
         : null;
     _partnerDistrict =
         districtsForState(
@@ -157,16 +195,20 @@ class _EditPreferencesSectionWidgetState
         ).contains(widget.initialValues['partnerDistrict'])
         ? widget.initialValues['partnerDistrict']
         : 'No district preference';
-    _partnerCountry =
-        kPartnerCountries.contains(widget.initialValues['partnerCountry'])
-        ? widget.initialValues['partnerCountry']
-        : null;
+    _partnerCountries.addAll(
+      (widget.initialValues['partnerCountry'] ?? '')
+          .split(',')
+          .map((country) => country.trim())
+          .where((country) => country.isNotEmpty),
+    );
     _partnerLanguage =
         kLanguagePreferenceOptions.contains(
           widget.initialValues['partnerLanguage'],
         )
         ? widget.initialValues['partnerLanguage']
-        : 'No preference';
+        : (widget.profileMotherTongue.trim().isNotEmpty
+              ? widget.profileMotherTongue.trim()
+              : 'No preference');
     _partnerLanguages.addAll(
       (widget.initialValues['partnerLanguages'] ?? '')
           .split(',')
@@ -177,11 +219,9 @@ class _EditPreferencesSectionWidgetState
     for (final controller in [
       _ageMinController,
       _ageMaxController,
-      _heightCmController,
-      _heightFeetController,
-      _heightInchesController,
+      _heightFromCmController,
+      _heightToCmController,
       _religionOtherController,
-      _casteOtherController,
       _countryOtherController,
       _districtOtherController,
     ]) {
@@ -192,40 +232,59 @@ class _EditPreferencesSectionWidgetState
   void _notifyChange() {
     final ageMin = _ageMinController.text;
     final ageMax = _ageMaxController.text;
-    final heightCm = _heightCmController.text;
+    final fromCm = int.tryParse(_heightFromCmController.text.trim());
+    final toCm = int.tryParse(_heightToCmController.text.trim());
+    final minimumHeight = fromCm == null
+        ? null
+        : toCm == null || fromCm <= toCm
+        ? fromCm
+        : toCm;
+    final maximumHeight = toCm == null
+        ? null
+        : fromCm == null || fromCm <= toCm
+        ? toCm
+        : fromCm;
+    final heightInches = minimumHeight == null
+        ? null
+        : (minimumHeight / 2.54).round();
     widget.onChanged({
       'partnerAgeMin': ageMin,
       'partnerAgeMax': ageMax,
       'partnerAgeRange': ageMin.isEmpty && ageMax.isEmpty
           ? ''
-          : '${ageMin.isEmpty ? '18' : ageMin}-${ageMax.isEmpty ? '70' : ageMax}',
-      'partnerHeightCm': heightCm,
-      'partnerHeightFeet': _heightFeetController.text,
-      'partnerHeightInches': _heightInchesController.text,
-      'partnerHeightRange': heightCm.isEmpty
-          ? (_heightFeetController.text.isEmpty
-                ? ''
-                : "${_heightFeetController.text}' ${_heightInchesController.text}\" ")
-          : '$heightCm cm',
+          : '${ageMin.isEmpty ? _minimumAgeFloor : ageMin}-${ageMax.isEmpty ? '60' : ageMax}',
+      'partnerHeightCm': minimumHeight?.toString() ?? '',
+      'partnerHeightFeet': heightInches == null ? '' : '${heightInches ~/ 12}',
+      'partnerHeightInches': heightInches == null ? '' : '${heightInches % 12}',
+      'partnerHeightRange': minimumHeight != null && maximumHeight != null
+          ? '$minimumHeight cm - $maximumHeight cm'
+          : minimumHeight != null
+          ? '$minimumHeight cm and above'
+          : maximumHeight != null
+          ? 'Up to $maximumHeight cm'
+          : '',
       'partnerReligionMode': _religionMode,
       'partnerReligion': _religionMode == 'any_religion'
           ? 'No religion preference'
-          : (_religionSelection ?? _religionOtherController.text.trim()),
+          : [
+              ..._religionSelections,
+              if (_religionOtherController.text.trim().isNotEmpty)
+                _religionOtherController.text.trim(),
+            ].join(', '),
       'partnerCaste': _religionMode != 'religion_caste'
           ? ''
-          : (_casteSelection ?? _casteOtherController.text.trim()),
+          : _casteSelections.join(kPartnerCasteDelimiter),
       'partnerGender': _partnerGender ?? 'No preference',
+      'lookingFor': _lookingFor ?? kDefaultLookingFor,
       'partnerMaritalStatus': _partnerMaritalStatus ?? 'No preference',
-      'partnerLocationMode': _partnerLocationMode ?? 'Anywhere in the world',
+      'partnerLocationMode': _partnerLocationMode ?? 'India',
       'partnerState': _partnerState ?? '',
       'partnerDistrict': _partnerDistrict == 'Other district'
           ? _districtOtherController.text.trim()
           : (_partnerDistrict ?? ''),
       'partnerDistrictOther': _districtOtherController.text,
-      'partnerCountry': _partnerCountry == 'Other country'
-          ? _countryOtherController.text.trim()
-          : (_partnerCountry ?? ''),
-      'partnerCountryOther': _countryOtherController.text,
+      'partnerCountry': _partnerCountries.join(', '),
+      'partnerCountryOther': '',
       'partnerLanguage': _partnerLanguage ?? 'No preference',
       'partnerLanguages': _partnerLanguages.join(', '),
       'partnerPlace': _composePartnerPlace(),
@@ -236,6 +295,7 @@ class _EditPreferencesSectionWidgetState
     switch (_partnerLocationMode) {
       case 'India':
         if (_partnerState == null) return '';
+        if (_partnerState == _noStatePreference) return _noStatePreference;
         if (_partnerDistrict == null ||
             _partnerDistrict == 'No district preference') {
           return _partnerState!;
@@ -245,11 +305,9 @@ class _EditPreferencesSectionWidgetState
             : _partnerDistrict!;
         return district.isEmpty ? _partnerState! : '$district, $_partnerState';
       case 'Foreign country':
-        return _partnerCountry == 'Other country'
-            ? _countryOtherController.text.trim()
-            : (_partnerCountry ?? '');
+        return _partnerCountries.join(', ');
       default:
-        return 'Anywhere in the world';
+        return '';
     }
   }
 
@@ -258,20 +316,25 @@ class _EditPreferencesSectionWidgetState
     setState(() {
       _religionMode = value;
       if (value == 'any_religion') {
-        _religionSelection = null;
-        _casteSelection = null;
+        _religionSelections.clear();
+        _casteSelections.clear();
       } else if (value == 'religion_only') {
-        _casteSelection = null;
+        _casteSelections.clear();
       }
     });
     _notifyChange();
   }
 
   void _onReligionChanged(String? value) {
+    if (value == null) return;
     setState(() {
-      _religionSelection = value;
-      _casteSelection = null;
-      _casteOtherController.clear();
+      if (!_religionSelections.add(value)) _religionSelections.remove(value);
+      final allowed = _casteOptions.map(normalizeCasteName).toSet();
+      _casteSelections.removeWhere(
+        (caste) =>
+            !caste.contains('(user added)') &&
+            !allowed.contains(normalizeCasteName(caste)),
+      );
     });
     _notifyChange();
   }
@@ -283,7 +346,10 @@ class _EditPreferencesSectionWidgetState
         _partnerState = null;
         _partnerDistrict = null;
       }
-      if (value != 'Foreign country') _partnerCountry = null;
+      if (value != 'Foreign country') {
+        _partnerCountries.clear();
+        _countryOtherController.clear();
+      }
     });
     _notifyChange();
   }
@@ -291,14 +357,29 @@ class _EditPreferencesSectionWidgetState
   void _onPartnerStateChanged(String? value) {
     setState(() {
       _partnerState = value;
-      _partnerDistrict = 'No district preference';
+      _partnerDistrict = value == _noStatePreference
+          ? null
+          : 'No district preference';
       _districtOtherController.clear();
     });
     _notifyChange();
   }
 
-  void _onPartnerCountryChanged(String? value) {
-    setState(() => _partnerCountry = value);
+  void _addPartnerCountry(String? value) {
+    final country = (value ?? '').trim();
+    if (country.isEmpty || country == 'Other country') return;
+    final exists = _partnerCountries.any(
+      (c) => c.toLowerCase() == country.toLowerCase(),
+    );
+    setState(() {
+      if (!exists) _partnerCountries.add(country);
+      _countryOtherController.clear();
+    });
+    _notifyChange();
+  }
+
+  void _removePartnerCountry(String country) {
+    setState(() => _partnerCountries.remove(country));
     _notifyChange();
   }
 
@@ -306,14 +387,12 @@ class _EditPreferencesSectionWidgetState
   void dispose() {
     for (final controller in [
       _religionOtherController,
-      _casteOtherController,
       _countryOtherController,
       _districtOtherController,
       _ageMinController,
       _ageMaxController,
-      _heightCmController,
-      _heightFeetController,
-      _heightInchesController,
+      _heightFromCmController,
+      _heightToCmController,
     ]) {
       controller.dispose();
     }
@@ -328,15 +407,15 @@ class _EditPreferencesSectionWidgetState
         filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
         child: Container(
           decoration: BoxDecoration(
-            color: const Color(0xFF1E1520).withAlpha(204),
+            color: AppColors.surface.withAlpha(204),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0x1AFFFFFF)),
+            border: Border.all(color: AppColors.line10),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildHeader(),
-              const Divider(height: 1, color: Color(0x1AFFFFFF)),
+              Divider(height: 1, color: AppColors.line10),
               Padding(
                 padding: const EdgeInsets.all(14),
                 child: Column(
@@ -347,6 +426,16 @@ class _EditPreferencesSectionWidgetState
                     _buildHeightFields(),
                     const SizedBox(height: 14),
                     _buildReligionFields(),
+                    const SizedBox(height: 14),
+                    _buildDropdown(
+                      'Looking for',
+                      _lookingFor,
+                      kLookingForOptions,
+                      (value) {
+                        setState(() => _lookingFor = value);
+                        _notifyChange();
+                      },
+                    ),
                     const SizedBox(height: 14),
                     _buildDropdown(
                       'Looking for gender',
@@ -373,7 +462,14 @@ class _EditPreferencesSectionWidgetState
                     _buildDropdown(
                       'Mother tongue preference',
                       _partnerLanguage,
-                      kLanguagePreferenceOptions,
+                      [
+                        ...kLanguagePreferenceOptions,
+                        if (_partnerLanguage != null &&
+                            !kLanguagePreferenceOptions.contains(
+                              _partnerLanguage,
+                            ))
+                          _partnerLanguage!,
+                      ],
                       (value) {
                         setState(() => _partnerLanguage = value);
                         _notifyChange();
@@ -391,7 +487,7 @@ class _EditPreferencesSectionWidgetState
     );
   }
 
-  Widget _buildHeader() => const Padding(
+  Widget _buildHeader() => Padding(
     padding: EdgeInsets.all(14),
     child: Row(
       children: [
@@ -403,7 +499,7 @@ class _EditPreferencesSectionWidgetState
             fontFamily: 'Plus Jakarta Sans',
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            color: Color(0xFFEEE0F0),
+            color: AppColors.text,
           ),
         ),
       ],
@@ -421,7 +517,7 @@ class _EditPreferencesSectionWidgetState
             child: _buildDropdown(
               'Minimum age',
               _ageMinController.text.isEmpty ? null : _ageMinController.text,
-              _ageOptions,
+              _minimumAgeOptions,
               (value) {
                 setState(() {
                   _ageMinController.text = value ?? '';
@@ -436,15 +532,15 @@ class _EditPreferencesSectionWidgetState
               },
             ),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: 10),
-            child: Text('to', style: TextStyle(color: Color(0xFF9A8A9E))),
+            child: Text('to', style: TextStyle(color: AppColors.muted)),
           ),
           Expanded(
             child: _buildDropdown(
               'Maximum age',
               _ageMaxController.text.isEmpty ? null : _ageMaxController.text,
-              _ageOptions,
+              _maximumAgeOptions,
               (value) {
                 setState(() {
                   _ageMaxController.text = value ?? '';
@@ -473,69 +569,51 @@ class _EditPreferencesSectionWidgetState
         children: [
           Expanded(
             child: TextField(
-              controller: _heightCmController,
+              controller: _heightFromCmController,
               keyboardType: TextInputType.number,
-              decoration: _decoration('Height in cm'),
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(3),
+              ],
+              decoration: _decoration('From (cm)'),
               style: _inputStyle,
-              onChanged: (value) {
-                setState(() {
-                  final cm = int.tryParse(value);
-                  if (cm != null) {
-                    final inches = (cm / 2.54).round();
-                    _heightFeetController.text = '${inches ~/ 12}';
-                    _heightInchesController.text = '${inches % 12}';
-                  } else if (value.isEmpty) {
-                    _heightFeetController.clear();
-                    _heightInchesController.clear();
-                  }
-                });
-                _notifyChange();
-              },
+              onChanged: _onHeightRangeChanged,
             ),
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: _buildDropdown(
-              'Feet',
-              _heightFeetController.text.isEmpty
-                  ? null
-                  : _heightFeetController.text,
-              _heightFeetOptions,
-              (value) {
-                _heightFeetController.text = value ?? '';
-                _syncHeightCm();
-              },
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _buildDropdown(
-              'Inches',
-              _heightInchesController.text.isEmpty
-                  ? null
-                  : _heightInchesController.text,
-              _heightInchOptions,
-              (value) {
-                _heightInchesController.text = value ?? '';
-                _syncHeightCm();
-              },
+            child: TextField(
+              controller: _heightToCmController,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(3),
+              ],
+              decoration: _decoration('To (cm)'),
+              style: _inputStyle,
+              onChanged: _onHeightRangeChanged,
             ),
           ),
         ],
       ),
+      if (_heightRangeIsReversed) ...[
+        const SizedBox(height: 4),
+        const Text(
+          'From height should not exceed To height.',
+          style: TextStyle(fontSize: 11, color: Color(0xFFB91C1C)),
+        ),
+      ],
     ],
   );
 
-  void _syncHeightCm() {
-    final feet = int.tryParse(_heightFeetController.text) ?? 0;
-    final inches = int.tryParse(_heightInchesController.text) ?? 0;
-    if (_heightFeetController.text.isNotEmpty ||
-        _heightInchesController.text.isNotEmpty) {
-      setState(() {
-        _heightCmController.text = (((feet * 12 + inches) * 2.54).round())
-            .toString();
-      });
-    }
+  bool get _heightRangeIsReversed {
+    final fromCm = int.tryParse(_heightFromCmController.text.trim());
+    final toCm = int.tryParse(_heightToCmController.text.trim());
+    return fromCm != null && toCm != null && fromCm > toCm;
+  }
+
+  void _onHeightRangeChanged(String _) {
+    setState(() {});
     _notifyChange();
   }
 
@@ -553,35 +631,96 @@ class _EditPreferencesSectionWidgetState
       ),
       if (_religionMode != 'any_religion') ...[
         const SizedBox(height: 10),
-        _buildDropdown(
-          'Religion',
-          _religionSelection,
-          kReligions,
-          _onReligionChanged,
+        _label('Religion (select all that apply)'),
+        const SizedBox(height: 5),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: kReligions
+              .where((religion) => religion != kOtherOption)
+              .map(
+                (religion) => FilterChip(
+                  label: Text(religion),
+                  selected: _religionSelections.contains(religion),
+                  onSelected: (_) => _onReligionChanged(religion),
+                ),
+              )
+              .toList(),
         ),
-        if (_religionSelection == kOtherOption) ...[
-          const SizedBox(height: 8),
-          _buildTextField(_religionOtherController, 'Enter religion'),
-        ],
+        const SizedBox(height: 8),
+        _buildTextField(_religionOtherController, 'Other religion (optional)', fieldName: 'religion'),
       ],
-      if (_religionMode == 'religion_caste') ...[
+      if (_religionMode == 'religion_caste' &&
+          _religionSelections.isNotEmpty) ...[
         const SizedBox(height: 10),
-        _buildDropdown(
-          'Caste / community',
-          _casteSelection,
-          castesFor(_religionSelection),
-          (value) {
-            setState(() => _casteSelection = value);
-            _notifyChange();
-          },
-        ),
-        if (_casteSelection == kOtherOption) ...[
-          const SizedBox(height: 8),
-          _buildTextField(_casteOtherController, 'Enter caste / community'),
-        ],
+        _buildCasteField(),
       ],
     ],
   );
+
+  List<String> get _casteOptions => {
+    for (final religion in _religionSelections)
+      ...castesFor(religion).where((caste) => caste != kOtherOption),
+  }.toList();
+
+  Widget _buildCasteField() {
+    final selected = _casteSelections.toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _label('Caste / community (search or choose)'),
+        const SizedBox(height: 5),
+        InkWell(
+          key: const ValueKey('partner-caste-field'),
+          borderRadius: BorderRadius.circular(12),
+          onTap: () async {
+            final result = await showPartnerCastePicker(
+              context,
+              options: _casteOptions,
+              selected: _casteSelections,
+            );
+            if (result == null || !mounted) return;
+            setState(() {
+              _casteSelections
+                ..clear()
+                ..addAll(result);
+            });
+            _notifyChange();
+          },
+          child: InputDecorator(
+            decoration: InputDecoration(
+              suffixIcon: const Icon(Icons.search_rounded),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: Text(
+              selected.isEmpty
+                  ? 'No caste preference - tap to search or choose'
+                  : '${selected.length} selected',
+            ),
+          ),
+        ),
+        if (selected.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final caste in selected)
+                InputChip(
+                  label: Text(caste),
+                  onDeleted: () {
+                    setState(() => _casteSelections.remove(caste));
+                    _notifyChange();
+                  },
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
 
   Widget _buildLocationFields() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -596,13 +735,11 @@ class _EditPreferencesSectionWidgetState
       ),
       if (_partnerLocationMode == 'India') ...[
         const SizedBox(height: 10),
-        _buildDropdown(
-          'State / Union Territory',
-          _partnerState,
-          kIndianStatesAndUnionTerritories,
-          _onPartnerStateChanged,
-        ),
-        if (_partnerState != null) ...[
+        _buildDropdown('State / Union Territory', _partnerState, [
+          ...kIndianStatesAndUnionTerritories,
+          _noStatePreference,
+        ], _onPartnerStateChanged),
+        if (_partnerState != null && _partnerState != _noStatePreference) ...[
           const SizedBox(height: 10),
           _buildDropdown(
             'District',
@@ -615,7 +752,7 @@ class _EditPreferencesSectionWidgetState
           ),
           if (_partnerDistrict == 'Other district') ...[
             const SizedBox(height: 8),
-            _buildTextField(_districtOtherController, 'Enter district'),
+            _buildTextField(_districtOtherController, 'Enter district', fieldName: 'stateName'),
           ],
         ],
       ],
@@ -623,13 +760,51 @@ class _EditPreferencesSectionWidgetState
         const SizedBox(height: 10),
         _buildDropdown(
           'Country',
-          _partnerCountry,
-          kPartnerCountries,
-          _onPartnerCountryChanged,
+          null,
+          kPartnerCountries.where((c) => c != 'Other country').toList(),
+          _addPartnerCountry,
         ),
-        if (_partnerCountry == 'Other country') ...[
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: _buildTextField(
+                _countryOtherController,
+                'Or type a country name',
+                fieldName: 'countryName',
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.icon(
+              onPressed: () => _addPartnerCountry(_countryOtherController.text),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFC8556A),
+                foregroundColor: Colors.white,
+              ),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Add'),
+            ),
+          ],
+        ),
+        if (_partnerCountries.isNotEmpty) ...[
           const SizedBox(height: 8),
-          _buildTextField(_countryOtherController, 'Enter country'),
+          Wrap(
+            spacing: 6,
+            runSpacing: 2,
+            children: [
+              for (final country in _partnerCountries)
+                InputChip(
+                  label: Text(country),
+                  onDeleted: () => _removePartnerCountry(country),
+                  backgroundColor: const Color(0xFFC8556A).withAlpha(51),
+                  labelStyle: TextStyle(
+                    fontFamily: 'Plus Jakarta Sans',
+                    fontSize: 11,
+                    color: AppColors.text,
+                  ),
+                ),
+            ],
+          ),
         ],
       ],
     ],
@@ -660,13 +835,13 @@ class _EditPreferencesSectionWidgetState
               },
               selectedColor: const Color(0xFFC8556A).withAlpha(51),
               checkmarkColor: const Color(0xFFC8556A),
-              labelStyle: const TextStyle(
+              labelStyle: TextStyle(
                 fontFamily: 'Plus Jakarta Sans',
                 fontSize: 11,
-                color: Color(0xFFEEE0F0),
+                color: AppColors.text,
               ),
-              backgroundColor: const Color(0xFF120D16),
-              side: const BorderSide(color: Color(0x1AFFFFFF)),
+              backgroundColor: AppColors.bg,
+              side: BorderSide(color: AppColors.line10),
             ),
         ],
       ),
@@ -687,7 +862,7 @@ class _EditPreferencesSectionWidgetState
       DropdownButtonFormField<String>(
         initialValue: options.contains(value) ? value : null,
         isExpanded: true,
-        dropdownColor: const Color(0xFF1E1520),
+        dropdownColor: AppColors.surface,
         style: _inputStyle,
         decoration: _decoration('Select ${label.toLowerCase()}'),
         items: [
@@ -702,26 +877,42 @@ class _EditPreferencesSectionWidgetState
     ],
   );
 
-  Widget _buildTextField(TextEditingController controller, String hint) =>
+  Widget _buildTextField(
+    TextEditingController controller,
+    String hint, {
+    String? fieldName,
+  }) =>
       TextField(
         controller: controller,
         style: _inputStyle,
         decoration: _decoration(hint),
+        onChanged: (value) {
+          // Filter out numbers from text-only fields
+          if (fieldName != null && isTextOnlyField(fieldName)) {
+            final filtered = removeNumbers(value);
+            if (filtered != value) {
+              controller.text = filtered;
+              controller.selection = TextSelection.fromPosition(
+                TextPosition(offset: filtered.length),
+              );
+            }
+          }
+        },
       );
 
   Widget _label(String text) => Text(
     text,
-    style: const TextStyle(
+    style: TextStyle(
       fontFamily: 'Plus Jakarta Sans',
       fontSize: 11,
       fontWeight: FontWeight.w500,
-      color: Color(0xFF9A8A9E),
+      color: AppColors.muted,
     ),
   );
-  TextStyle get _inputStyle => const TextStyle(
+  TextStyle get _inputStyle => TextStyle(
     fontFamily: 'Plus Jakarta Sans',
     fontSize: 13,
-    color: Color(0xFFEEE0F0),
+    color: AppColors.text,
   );
 
   InputDecoration _decoration(String hint) => InputDecoration(
@@ -732,15 +923,15 @@ class _EditPreferencesSectionWidgetState
       color: Color(0x559A8A9E),
     ),
     filled: true,
-    fillColor: const Color(0xFF120D16).withAlpha(128),
+    fillColor: AppColors.bg.withAlpha(128),
     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
-      borderSide: const BorderSide(color: Color(0x1AFFFFFF)),
+      borderSide: BorderSide(color: AppColors.line10),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
-      borderSide: const BorderSide(color: Color(0x1AFFFFFF)),
+      borderSide: BorderSide(color: AppColors.line10),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),

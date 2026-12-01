@@ -1,4 +1,3 @@
-// THEME LOCK: dark — source: domain signal (premium matrimony + social app)
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -19,7 +18,7 @@ class AppTheme {
   static const Color cardSurface = Color(0xFF231828);
 
   // Light surfaces (required by contract)
-  static const Color backgroundLight = Color(0xFFFDF4F5);
+  static const Color backgroundLight = Color(0xFFFFFFFF);
   static const Color surfaceLight = Color(0xFFFFFFFF);
 
   static ThemeData get darkTheme => ThemeData(
@@ -207,20 +206,68 @@ class AppTheme {
     useMaterial3: true,
     brightness: Brightness.light,
     colorScheme: const ColorScheme.light(
-      primary: primary,
+      primary: Color(0xFFEB5757),
       onPrimary: Colors.white,
-      primaryContainer: Color(0xFFFFD0D8),
+      primaryContainer: Color(0xFFFFD6DB),
       onPrimaryContainer: Color(0xFF3D0010),
       secondary: secondary,
       onSecondary: Color(0xFF1A0A00),
       surface: surfaceLight,
-      onSurface: Color(0xFF1A0A10),
+      onSurface: Colors.black,
       error: errorColor,
       onError: Colors.white,
       outline: Color(0xFFBBACC0),
       outlineVariant: Color(0xFFEEDDF0),
     ),
     scaffoldBackgroundColor: backgroundLight,
-    textTheme: GoogleFonts.plusJakartaSansTextTheme(),
+    textTheme: GoogleFonts.plusJakartaSansTextTheme(
+      ThemeData.light().textTheme.apply(
+        bodyColor: Colors.black,
+        displayColor: Colors.black,
+      ),
+    ),
+    dialogTheme: const DialogThemeData(backgroundColor: surfaceLight),
+    appBarTheme: const AppBarThemeData(
+      backgroundColor: backgroundLight,
+      foregroundColor: Colors.black,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+    ),
+    cardTheme: CardThemeData(
+      color: surfaceLight,
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+    inputDecorationTheme: InputDecorationThemeData(
+      filled: true,
+      fillColor: surfaceLight,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFE4D8DC)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFE4D8DC)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: primary, width: 1.5),
+      ),
+      labelStyle: const TextStyle(color: Color(0xFF4D4048)),
+      hintStyle: const TextStyle(color: Color(0xFF6E5F67)),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: primary,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    ),
+    bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+      backgroundColor: surfaceLight,
+      selectedItemColor: primary,
+      unselectedItemColor: Color(0xFF81737D),
+    ),
   );
 }

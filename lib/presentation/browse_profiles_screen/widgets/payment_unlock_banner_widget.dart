@@ -2,7 +2,9 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/premium_purchase_config.dart';
 import '../../../routes/app_routes.dart';
+import 'package:adithyamatrimony/theme/app_colors.dart';
 
 class PaymentUnlockBannerWidget extends StatelessWidget {
   final VoidCallback onPay;
@@ -49,7 +51,7 @@ class PaymentUnlockBannerWidget extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -59,21 +61,24 @@ class PaymentUnlockBannerWidget extends StatelessWidget {
                           fontFamily: 'Plus Jakarta Sans',
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFFEEE0F0),
+                          color: AppColors.text,
                         ),
                       ),
                       SizedBox(height: 2),
                       Text(
-                        'View our plans to unlock all photos & chat',
+                        kCanPurchasePremium
+                            ? 'View our plans to unlock all photos & chat'
+                            : 'This feature is not available on your account',
                         style: TextStyle(
                           fontFamily: 'Plus Jakarta Sans',
                           fontSize: 11,
-                          color: Color(0xFF9A8A9E),
+                          color: AppColors.muted,
                         ),
                       ),
                     ],
                   ),
                 ),
+                if (kCanPurchasePremium) ...[
                 const SizedBox(width: 10),
                 ElevatedButton(
                   onPressed: () => context.push(AppRoutes.premiumLandingScreen),
@@ -100,6 +105,7 @@ class PaymentUnlockBannerWidget extends StatelessWidget {
                     ),
                   ),
                 ),
+                ],
               ],
             ),
           ),

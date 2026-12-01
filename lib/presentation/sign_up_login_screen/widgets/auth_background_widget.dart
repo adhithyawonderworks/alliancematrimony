@@ -1,9 +1,10 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:adithyamatrimony/theme/app_colors.dart';
 
-class _Dot {
+class _Heart {
   double x, y, size, opacity, speedX, speedY;
-  _Dot({
+  _Heart({
     required this.x,
     required this.y,
     required this.size,
@@ -23,21 +24,21 @@ class AuthBackgroundWidget extends StatefulWidget {
 class _AuthBackgroundWidgetState extends State<AuthBackgroundWidget>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
-  late List<_Dot> _dots;
+  late List<_Heart> _hearts;
   final Random _random = Random();
 
   @override
   void initState() {
     super.initState();
-    _dots = List.generate(
-      30,
-      (_) => _Dot(
+    _hearts = List.generate(
+      24,
+      (_) => _Heart(
         x: _random.nextDouble(),
         y: _random.nextDouble(),
-        size: _random.nextDouble() * 3 + 1,
-        opacity: _random.nextDouble() * 0.4 + 0.1,
-        speedX: (_random.nextDouble() - 0.5) * 0.0003,
-        speedY: (_random.nextDouble() - 0.5) * 0.0003,
+        size: _random.nextDouble() * 5 + 10,
+        opacity: _random.nextDouble() * 0.32 + 0.14,
+        speedX: (_random.nextDouble() - 0.5) * 0.0005,
+        speedY: (_random.nextDouble() - 0.5) * 0.0005,
       ),
     );
     _controller = AnimationController(
@@ -46,11 +47,11 @@ class _AuthBackgroundWidgetState extends State<AuthBackgroundWidget>
     )..repeat();
     _controller.addListener(() {
       setState(() {
-        for (final dot in _dots) {
-          dot.x += dot.speedX;
-          dot.y += dot.speedY;
-          if (dot.x < 0 || dot.x > 1) dot.speedX = -dot.speedX;
-          if (dot.y < 0 || dot.y > 1) dot.speedY = -dot.speedY;
+        for (final heart in _hearts) {
+          heart.x += heart.speedX;
+          heart.y += heart.speedY;
+          if (heart.x < 0 || heart.x > 1) heart.speedX = -heart.speedX;
+          if (heart.y < 0 || heart.y > 1) heart.speedY = -heart.speedY;
         }
       });
     });
@@ -71,25 +72,24 @@ class _AuthBackgroundWidgetState extends State<AuthBackgroundWidget>
       child: Stack(
         children: [
           Container(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: RadialGradient(
                 center: Alignment(0, -0.3),
                 radius: 1.2,
-                colors: [Color(0xFF2A1020), Color(0xFF120D16)],
+                colors: AppColors.isLight
+                    ? [const Color(0xFFFFF1F4), AppColors.bg]
+                    : [const Color(0xFF2A1020), AppColors.bg],
               ),
             ),
           ),
-          ..._dots.map(
-            (dot) => Positioned(
-              left: dot.x * size.width,
-              top: dot.y * size.height,
-              child: Container(
-                width: dot.size,
-                height: dot.size,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0xFFC8556A).withValues(alpha: dot.opacity),
-                ),
+          ..._hearts.map(
+            (heart) => Positioned(
+              left: heart.x * size.width,
+              top: heart.y * size.height,
+              child: Icon(
+                Icons.favorite_rounded,
+                size: heart.size,
+                color: const Color(0xFFC8556A).withValues(alpha: heart.opacity),
               ),
             ),
           ),

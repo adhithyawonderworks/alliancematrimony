@@ -12,6 +12,7 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
 
     expect(find.text('40%'), findsOneWidget);
 

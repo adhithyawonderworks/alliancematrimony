@@ -1,7 +1,13 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:go_router/go_router.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+import '../../core/premium_purchase_config.dart';
+import '../../routes/app_routes.dart';
 import '../../services/supabase_service.dart';
+import 'package:adithyamatrimony/theme/app_colors.dart';
 
 class PremiumPurchasesScreen extends StatefulWidget {
   const PremiumPurchasesScreen({super.key});
@@ -15,6 +21,7 @@ class _PremiumPurchasesScreenState extends State<PremiumPurchasesScreen> {
 
   List<Map<String, dynamic>> _purchases = [];
   Map<String, dynamic>? _activePurchase;
+  Map<String, dynamic>? _profile;
   bool _isLoading = true;
 
   @override
@@ -28,21 +35,16 @@ class _PremiumPurchasesScreenState extends State<PremiumPurchasesScreen> {
     final results = await Future.wait([
       _supabase.fetchPurchases(),
       _supabase.fetchActivePurchase(),
+      _supabase.fetchProfile(),
     ]);
     if (mounted) {
       setState(() {
         _purchases = results[0] as List<Map<String, dynamic>>;
         _activePurchase = results[1] as Map<String, dynamic>?;
+        _profile = results[2] as Map<String, dynamic>?;
         _isLoading = false;
       });
     }
-  }
-
-  Future<void> _openExternalPage() async {
-    await launchUrl(
-      Uri.parse('https://www.alliancematrimony.online/features.html'),
-      mode: LaunchMode.externalApplication,
-    );
   }
 
   String _formatDate(String? isoString) {
@@ -88,10 +90,14 @@ class _PremiumPurchasesScreenState extends State<PremiumPurchasesScreen> {
     }
   }
 
+  bool get _hasActiveMembership =>
+      _activePurchase != null &&
+      !_isExpired(_activePurchase?['valid_until'] as String?);
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF120D16),
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -104,13 +110,14 @@ class _PremiumPurchasesScreenState extends State<PremiumPurchasesScreen> {
                   : RefreshIndicator(
                       onRefresh: _loadData,
                       color: const Color(0xFFC8556A),
-                      backgroundColor: const Color(0xFF1E1520),
+                      backgroundColor: AppColors.surface,
                       child: ListView(
                         padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
                         children: [
                           _buildSubscriptionStatusCard(),
                           const SizedBox(height: 24),
-                          _buildPurchaseHistorySection(),
+                          if (!_hasActiveMembership)
+                            _buildPurchaseHistorySection(),
                         ],
                       ),
                     ),
@@ -132,36 +139,36 @@ class _PremiumPurchasesScreenState extends State<PremiumPurchasesScreen> {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: const Color(0xFF1E1520),
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0x1AFFFFFF)),
+                border: Border.all(color: AppColors.line10),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.arrow_back_ios_new_rounded,
                 size: 16,
-                color: Color(0xFFCCBDD0),
+                color: AppColors.textSoft,
               ),
             ),
           ),
           const SizedBox(width: 14),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: const [
+            children: [
               Text(
-                'Premium & Purchases',
+                'Membership Details',
                 style: TextStyle(
                   fontFamily: 'Plus Jakarta Sans',
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFFEEE0F0),
+                  color: AppColors.text,
                 ),
               ),
               Text(
-                'Subscription status & billing history',
+                'Your membership status and validity',
                 style: TextStyle(
                   fontFamily: 'Plus Jakarta Sans',
                   fontSize: 12,
-                  color: Color(0xFF9A8A9E),
+                  color: AppColors.muted,
                 ),
               ),
             ],
@@ -172,263 +179,99 @@ class _PremiumPurchasesScreenState extends State<PremiumPurchasesScreen> {
   }
 
   Widget _buildSubscriptionStatusCard() {
-    final isActive =
-        _activePurchase != null &&
-        !_isExpired(_activePurchase?['valid_until'] as String?);
+    final isActive = _hasActiveMembership;
     final validUntil = _activePurchase?['valid_until'] as String?;
     final purchasedAt = _activePurchase?['purchased_at'] as String?;
     final expiringSoon = _isExpiringSoon(validUntil);
+    const gold = Color(0xFFF5D76E);
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: isActive
-                  ? [
-                      const Color(0xFF0D3D22).withAlpha(200),
-                      const Color(0xFF1A2A1A).withAlpha(180),
-                    ]
-                  : [
-                      const Color(0xFF2A1E2E).withAlpha(200),
-                      const Color(0xFF1E1520).withAlpha(180),
-                    ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: isActive
-                  ? (expiringSoon
-                        ? const Color(0xFFE8A87C).withAlpha(120)
-                        : const Color(0xFF2D7A4F))
-                  : const Color(0xFF3A2A40),
-              width: 1,
-            ),
-          ),
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: isActive
+              ? [const Color(0xFF5B4518), const Color(0xFF30230D)]
+              : [AppColors.surfaceHigh, AppColors.surface],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isActive ? const Color(0xFFD6AE43) : AppColors.border,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: isActive
-                          ? const Color(0xFF2D7A4F).withAlpha(60)
-                          : const Color(0xFF3A2A40),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      isActive
-                          ? Icons.verified_rounded
-                          : Icons.lock_outline_rounded,
-                      size: 22,
-                      color: isActive
-                          ? const Color(0xFF4ADE80)
-                          : const Color(0xFF6B5870),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isActive
-                              ? 'Premium Active'
-                              : 'No Active Subscription',
-                          style: TextStyle(
-                            fontFamily: 'Plus Jakarta Sans',
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: isActive
-                                ? const Color(0xFF4ADE80)
-                                : const Color(0xFFCCBDD0),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          isActive
-                              ? 'Full access to all profiles & chat'
-                              : 'Upgrade to unlock all features',
-                          style: const TextStyle(
-                            fontFamily: 'Plus Jakarta Sans',
-                            fontSize: 12,
-                            color: Color(0xFF9A8A9E),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (isActive)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: expiringSoon
-                            ? const Color(0xFFE8A87C).withAlpha(30)
-                            : const Color(0xFF2D7A4F).withAlpha(60),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: expiringSoon
-                              ? const Color(0xFFE8A87C).withAlpha(100)
-                              : const Color(0xFF2D7A4F),
-                        ),
-                      ),
-                      child: Text(
-                        expiringSoon ? 'Expiring Soon' : 'Active',
-                        style: TextStyle(
-                          fontFamily: 'Plus Jakarta Sans',
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: expiringSoon
-                              ? const Color(0xFFE8A87C)
-                              : const Color(0xFF4ADE80),
-                        ),
-                      ),
-                    ),
-                ],
+              Icon(
+                isActive ? Icons.verified_rounded : Icons.lock_outline_rounded,
+                color: isActive ? gold : AppColors.muted,
               ),
-              if (isActive) ...[
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0A1A0A).withAlpha(120),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: const Color(0xFF2D7A4F).withAlpha(80),
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      _buildInfoRow(
-                        Icons.calendar_today_rounded,
-                        'Purchase Date',
-                        _formatDate(purchasedAt),
-                        const Color(0xFF4ADE80),
-                      ),
-                      const SizedBox(height: 10),
-                      _buildInfoRow(
-                        Icons.event_rounded,
-                        'Renewal / Expiry Date',
-                        _formatDate(validUntil),
-                        expiringSoon
-                            ? const Color(0xFFE8A87C)
-                            : const Color(0xFF4ADE80),
-                      ),
-                      const SizedBox(height: 10),
-                      _buildInfoRow(
-                        Icons.access_time_rounded,
-                        'Validity',
-                        '2 Years',
-                        const Color(0xFF4ADE80),
-                      ),
-                    ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  isActive ? 'You are a Pro Member' : 'No Active Subscription',
+                  style: TextStyle(
+                    fontFamily: 'Plus Jakarta Sans',
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: isActive ? gold : AppColors.textSoft,
                   ),
                 ),
-                if (expiringSoon) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE8A87C).withAlpha(20),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: const Color(0xFFE8A87C).withAlpha(80),
-                      ),
-                    ),
-                    child: Row(
-                      children: const [
-                        Icon(
-                          Icons.warning_amber_rounded,
-                          size: 16,
-                          color: Color(0xFFE8A87C),
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Your subscription expires soon. Renew to keep full access.',
-                            style: TextStyle(
-                              fontFamily: 'Plus Jakarta Sans',
-                              fontSize: 12,
-                              color: Color(0xFFE8A87C),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+              ),
+              if (isActive)
+                Text(
+                  expiringSoon ? 'EXPIRING SOON' : 'PRO MEMBER',
+                  style: const TextStyle(
+                    fontFamily: 'Plus Jakarta Sans',
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: gold,
                   ),
-                ],
-              ],
-              if (!isActive) ...[
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: SizedBox(
-                        height: 44,
-                        child: ElevatedButton(
-                          onPressed: _openExternalPage,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFC8556A),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: const Text(
-                            'View Details',
-                            style: TextStyle(
-                              fontFamily: 'Plus Jakarta Sans',
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: SizedBox(
-                        height: 44,
-                        child: ElevatedButton(
-                          onPressed: _openExternalPage,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF2A1E2E),
-                            foregroundColor: const Color(0xFFCCBDD0),
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: const Text(
-                            'View Plans',
-                            style: TextStyle(
-                              fontFamily: 'Plus Jakarta Sans',
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
                 ),
-              ],
             ],
           ),
-        ),
+          const SizedBox(height: 8),
+          Text(
+            isActive
+                ? 'Full access to all profiles and chat'
+                : 'No active membership on this account',
+            style: TextStyle(
+              fontFamily: 'Plus Jakarta Sans',
+              fontSize: 12,
+              color: AppColors.textSoft,
+            ),
+          ),
+          if (isActive) ...[
+            const SizedBox(height: 18),
+            _buildInfoRow(Icons.calendar_today_rounded, 'From', _formatDate(purchasedAt), gold),
+            const SizedBox(height: 10),
+            _buildInfoRow(Icons.event_rounded, 'To', _formatDate(validUntil), gold),
+            const SizedBox(height: 10),
+            if (_activePurchase?['purchase_type'] == 'play_5_years')
+              _buildInfoRow(Icons.access_time_rounded, 'Validity', '5 Years', gold),
+          ] else if (kCanPurchasePremium) ...[
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: ElevatedButton(
+                onPressed: () => context.push(AppRoutes.premiumLandingScreen),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFC8556A),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: const Text('View membership details'),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -445,20 +288,20 @@ class _PremiumPurchasesScreenState extends State<PremiumPurchasesScreen> {
         const SizedBox(width: 8),
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Plus Jakarta Sans',
             fontSize: 12,
-            color: Color(0xFF9A8A9E),
+            color: AppColors.muted,
           ),
         ),
         const Spacer(),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Plus Jakarta Sans',
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: Color(0xFFCCBDD0),
+            color: AppColors.textSoft,
           ),
         ),
       ],
@@ -471,13 +314,13 @@ class _PremiumPurchasesScreenState extends State<PremiumPurchasesScreen> {
       children: [
         Row(
           children: [
-            const Text(
+            Text(
               'Purchase History',
               style: TextStyle(
                 fontFamily: 'Plus Jakarta Sans',
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFFEEE0F0),
+                color: AppColors.text,
               ),
             ),
             const Spacer(),
@@ -485,15 +328,15 @@ class _PremiumPurchasesScreenState extends State<PremiumPurchasesScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2A1E2E),
+                  color: AppColors.surfaceHigh,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
                   '${_purchases.length} ${_purchases.length == 1 ? 'record' : 'records'}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Plus Jakarta Sans',
                     fontSize: 11,
-                    color: Color(0xFF9A8A9E),
+                    color: AppColors.muted,
                   ),
                 ),
               ),
@@ -513,24 +356,25 @@ class _PremiumPurchasesScreenState extends State<PremiumPurchasesScreen> {
   Widget _buildPurchaseCard(Map<String, dynamic> purchase) {
     final purchasedAt = purchase['purchased_at'] as String?;
     final validUntil = purchase['valid_until'] as String?;
+    final isPlay = purchase['purchase_type'] == 'play_5_years';
     final amount = purchase['amount_inr'] as int? ?? 500;
     final invoiceNumber = purchase['invoice_number'] as String? ?? '';
     final isActive = purchase['is_active'] as bool? ?? false;
     final expired = _isExpired(validUntil);
     final statusColor = isActive && !expired
         ? const Color(0xFF4ADE80)
-        : const Color(0xFF9A8A9E);
+        : AppColors.muted;
     final statusLabel = isActive && !expired ? 'Active' : 'Expired';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E1520),
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isActive && !expired
               ? const Color(0xFF2D7A4F).withAlpha(80)
-              : const Color(0xFF2A1E2E),
+              : AppColors.surfaceHigh,
         ),
       ),
       child: Padding(
@@ -561,21 +405,21 @@ class _PremiumPurchasesScreenState extends State<PremiumPurchasesScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Full Access — 2 Years',
+                      Text(
+                        isPlay ? 'Full Access — 5 Years' : 'Full Access',
                         style: TextStyle(
                           fontFamily: 'Plus Jakarta Sans',
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFFEEE0F0),
+                          color: AppColors.text,
                         ),
                       ),
                       Text(
                         _formatDate(purchasedAt),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'Plus Jakarta Sans',
                           fontSize: 11,
-                          color: Color(0xFF9A8A9E),
+                          color: AppColors.muted,
                         ),
                       ),
                     ],
@@ -607,12 +451,12 @@ class _PremiumPurchasesScreenState extends State<PremiumPurchasesScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFF2A1E2E).withAlpha(120),
+                color: AppColors.surfaceHigh.withAlpha(120),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Column(
                 children: [
-                  _buildDetailRow('Amount Paid', '₹$amount'),
+                  _buildDetailRow('Amount Paid', isPlay ? 'See Google Play receipt' : '₹$amount'),
                   const SizedBox(height: 6),
                   _buildDetailRow('Valid Until', _formatDate(validUntil)),
                   if (invoiceNumber.isNotEmpty) ...[
@@ -672,105 +516,150 @@ class _PremiumPurchasesScreenState extends State<PremiumPurchasesScreen> {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Plus Jakarta Sans',
             fontSize: 12,
-            color: Color(0xFF9A8A9E),
+            color: AppColors.muted,
           ),
         ),
         const Spacer(),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Plus Jakarta Sans',
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: Color(0xFFCCBDD0),
+            color: AppColors.textSoft,
           ),
         ),
       ],
     );
   }
 
-  void _downloadInvoice(Map<String, dynamic> purchase) {
+  Future<void> _downloadInvoice(Map<String, dynamic> purchase) async {
     final invoiceNumber = purchase['invoice_number'] as String? ?? '';
     final purchasedAt = purchase['purchased_at'] as String?;
     final validUntil = purchase['valid_until'] as String?;
     final amount = purchase['amount_inr'] as int? ?? 500;
-
-    final content =
-        '''
-ALLIANCE MATRIMONY — INVOICE
-============================
-Invoice No : $invoiceNumber
-Purchase Date : ${_formatDate(purchasedAt)}
-Valid Until : ${_formatDate(validUntil)}
-Plan : Full Access (2 Years)
-Amount Paid : ₹$amount
-============================
-Thank you for your purchase!
-''';
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Invoice $invoiceNumber ready. Download feature available on device.',
-          style: const TextStyle(fontFamily: 'Plus Jakarta Sans'),
-        ),
-        backgroundColor: const Color(0xFF2D7A4F),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        action: SnackBarAction(
-          label: 'OK',
-          textColor: Colors.white,
-          onPressed: () {},
+    final email = _supabase.currentUserEmail ?? 'Not available';
+    final phone = (_profile?['phone'] ?? '').toString().trim();
+    final document = pw.Document();
+    document.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        build: (_) => pw.Padding(
+          padding: const pw.EdgeInsets.all(36),
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text(
+                'ALLIANCE MATRIMONY',
+                style: pw.TextStyle(
+                  fontSize: 20,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+              pw.SizedBox(height: 4),
+              pw.Text('INVOICE', style: const pw.TextStyle(fontSize: 14)),
+              pw.Divider(height: 28),
+              _invoiceRow('Invoice No.', invoiceNumber),
+              _invoiceRow('Purchase Date', _formatDate(purchasedAt)),
+              _invoiceRow('Valid Until', _formatDate(validUntil)),
+              _invoiceRow('Plan', 'Full Access (2 Years)'),
+              _invoiceRow('Amount Paid', 'INR $amount'),
+              pw.SizedBox(height: 20),
+              pw.Text(
+                'Customer details',
+                style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+              ),
+              pw.SizedBox(height: 8),
+              _invoiceRow('Signup email', email),
+              _invoiceRow(
+                'Signup phone',
+                phone.isEmpty ? 'Not available' : phone,
+              ),
+              pw.Spacer(),
+              pw.Divider(),
+              pw.Text('Thank you for your purchase.'),
+            ],
+          ),
         ),
       ),
     );
-    // content variable available for actual file download implementation
-    debugPrint(content);
+
+    try {
+      final safeInvoiceNumber = invoiceNumber.isEmpty
+          ? 'alliance-matrimony'
+          : invoiceNumber.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+      await Printing.sharePdf(
+        bytes: await document.save(),
+        filename: 'invoice-$safeInvoiceNumber.pdf',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not share the invoice: $error')),
+      );
+    }
+  }
+
+  pw.Widget _invoiceRow(String label, String value) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.only(bottom: 8),
+      child: pw.Row(
+        children: [
+          pw.SizedBox(
+            width: 130,
+            child: pw.Text(label, style: const pw.TextStyle(fontSize: 11)),
+          ),
+          pw.Expanded(
+            child: pw.Text(value, style: const pw.TextStyle(fontSize: 11)),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildEmptyPurchases() {
     return Container(
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E1520),
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0x1AFFFFFF)),
+        border: Border.all(color: AppColors.line10),
       ),
       child: Column(
         children: [
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: const Color(0xFF2A1E2E),
+              color: AppColors.surfaceHigh,
               borderRadius: BorderRadius.circular(16),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.receipt_long_rounded,
               size: 32,
-              color: Color(0xFF6B5870),
+              color: AppColors.muted2,
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'No purchases yet',
             style: TextStyle(
               fontFamily: 'Plus Jakarta Sans',
               fontSize: 15,
               fontWeight: FontWeight.w600,
-              color: Color(0xFFCCBDD0),
+              color: AppColors.textSoft,
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Your purchase history will appear here after upgrading to premium.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: 'Plus Jakarta Sans',
               fontSize: 12,
-              color: Color(0xFF6B5870),
+              color: AppColors.muted2,
               height: 1.5,
             ),
           ),
@@ -800,7 +689,7 @@ Thank you for your purchase!
       width: width,
       margin: const EdgeInsets.only(bottom: 0),
       decoration: BoxDecoration(
-        color: const Color(0xFF2A2030),
+        color: AppColors.surfaceHigh,
         borderRadius: BorderRadius.circular(16),
       ),
     );

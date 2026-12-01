@@ -27,6 +27,7 @@ void main() {
         routerConfig: router,
       ),
     );
+    await tester.pumpAndSettle();
 
     expect(find.text('View Now'), findsWidgets);
 
@@ -34,5 +35,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Alliance Matrimony Premium'), findsOneWidget);
+    expect(find.text('BONANAZA'), findsOneWidget);
+    expect(find.textContaining('5 YEARS OF UNLIMITED ACCESS'), findsOneWidget);
   });
 }

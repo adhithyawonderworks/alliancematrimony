@@ -16,12 +16,28 @@ class SecurityService {
   static const _saltKey = 'high_security_passcode_salt';
   static const _biometricEnabledKey = 'high_security_biometric_enabled';
 
+  static const _passcodeEnabledKey = 'high_security_passcode_enabled';
+
+  /// Set before launching system UI (e.g. image picker) that pauses the app,
+  /// so the next resume does not trigger the lock screen.
+  bool skipNextLock = false;
+
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
   final LocalAuthentication _localAuth = LocalAuthentication();
 
   Future<bool> hasPasscode() async {
     final hash = await _storage.read(key: _passcodeHashKey);
     return hash != null && hash.isNotEmpty;
+  }
+
+  /// Passcode lock is on by default once a passcode exists.
+  Future<bool> isPasscodeEnabled() async {
+    final value = await _storage.read(key: _passcodeEnabledKey);
+    return value != 'false';
+  }
+
+  Future<void> setPasscodeEnabled(bool enabled) async {
+    await _storage.write(key: _passcodeEnabledKey, value: enabled.toString());
   }
 
   Future<bool> isBiometricEnabled() async {

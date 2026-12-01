@@ -56,7 +56,7 @@ void main() {
       ),
     );
 
-    final images = tester.widgetList<Image>();
+    final images = tester.widgetList<Image>(find.byType(Image));
     final hasLocalFileImage = images.any((widget) => widget.image is FileImage);
 
     expect(hasLocalFileImage, isTrue,
@@ -79,7 +79,7 @@ void main() {
       ),
     );
 
-    final images = tester.widgetList<Image>();
+    final images = tester.widgetList<Image>(find.byType(Image));
     final hasSelectedLocalPhoto = images.any((widget) => widget.image is FileImage);
 
     expect(hasSelectedLocalPhoto, isTrue,

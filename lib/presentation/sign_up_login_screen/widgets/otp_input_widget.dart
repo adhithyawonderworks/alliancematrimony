@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:adithyamatrimony/theme/app_colors.dart';
 
 class OtpInputWidget extends StatefulWidget {
   final bool phoneOtpVerified;
@@ -71,7 +72,7 @@ class _OtpInputWidgetState extends State<OtpInputWidget> {
     if (otp.length < 6) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text(
+          content:           Text(
             'Enter all 6 digits',
             style: TextStyle(fontFamily: 'Plus Jakarta Sans'),
           ),
@@ -153,12 +154,10 @@ class _OtpInputWidgetState extends State<OtpInputWidget> {
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0x0AFFFFFF),
+            color: AppColors.line5,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: isVerified
-                  ? const Color(0xFF2D7A4F)
-                  : const Color(0x33FFFFFF),
+              color: isVerified ? const Color(0xFF2D7A4F) : AppColors.line20,
               width: 1,
             ),
           ),
@@ -173,20 +172,20 @@ class _OtpInputWidgetState extends State<OtpInputWidget> {
                       children: [
                         Text(
                           title,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'Plus Jakarta Sans',
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFFEEE0F0),
+                            color: AppColors.text,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           subtitle,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'Plus Jakarta Sans',
                             fontSize: 11,
-                            color: Color(0xFF9A8A9E),
+                            color: AppColors.muted,
                           ),
                         ),
                       ],
@@ -199,16 +198,20 @@ class _OtpInputWidgetState extends State<OtpInputWidget> {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0D3D22),
+                        color: AppColors.isLight
+                            ? const Color(0xFFE8F5EC)
+                            : const Color(0xFF0D3D22),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
                             Icons.check_circle_rounded,
                             size: 12,
-                            color: Color(0xFF4ADE80),
+                            color: AppColors.isLight
+                                ? const Color(0xFF23623B)
+                                : const Color(0xFF4ADE80),
                           ),
                           SizedBox(width: 4),
                           Text(
@@ -216,7 +219,9 @@ class _OtpInputWidgetState extends State<OtpInputWidget> {
                             style: TextStyle(
                               fontFamily: 'Plus Jakarta Sans',
                               fontSize: 11,
-                              color: Color(0xFF4ADE80),
+                              color: AppColors.isLight
+                                  ? const Color(0xFF23623B)
+                                  : const Color(0xFF4ADE80),
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -242,27 +247,27 @@ class _OtpInputWidgetState extends State<OtpInputWidget> {
                         inputFormatters: [
                           FilteringTextInputFormatter.digitsOnly,
                         ],
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'Plus Jakarta Sans',
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFFEEE0F0),
+                          color: AppColors.text,
                         ),
                         decoration: InputDecoration(
                           counterText: '',
                           filled: true,
-                          fillColor: const Color(0x1AFFFFFF),
+                          fillColor: AppColors.line10,
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(
-                              color: Color(0x33FFFFFF),
+                            borderSide: BorderSide(
+                              color: AppColors.line20,
                               width: 1,
                             ),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(
-                              color: Color(0x33FFFFFF),
+                            borderSide: BorderSide(
+                              color: AppColors.line20,
                               width: 1,
                             ),
                           ),
@@ -311,12 +316,12 @@ class _OtpInputWidgetState extends State<OtpInputWidget> {
                     const SizedBox(width: 10),
                     TextButton(
                       onPressed: onResend,
-                      child: const Text(
+                      child: Text(
                         'Resend',
                         style: TextStyle(
                           fontFamily: 'Plus Jakarta Sans',
                           fontSize: 12,
-                          color: Color(0xFF9A8A9E),
+                          color: AppColors.muted,
                         ),
                       ),
                     ),

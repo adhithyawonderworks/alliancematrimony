@@ -2,20 +2,32 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../../../core/india_location_data.dart';
 import '../../../core/professional_education_data.dart';
+import '../../../core/profile_date_utils.dart';
+import '../../../core/profile_income_data.dart';
 import '../../../core/profile_relationship_data.dart';
 import '../../../core/religion_caste_data.dart';
+import '../../../core/input_validation.dart';
+import '../../../services/supabase_service.dart';
+import '../../../widgets/searchable_option_field.dart';
+import 'package:adithyamatrimony/theme/app_colors.dart';
 
 class EditPersonalSectionWidget extends StatefulWidget {
   final Map<String, String> initialValues;
   final void Function(Map<String, String> values) onChanged;
-  /// When true (Aadhar name verified), first/last name become read-only.
+
+  /// First/last name and gender are read-only after sign-up; gender can only
+  /// be changed through a support request.
   final bool namesLocked;
+
+  /// Which part of the form to show: 'personal', 'professional', or all.
+  final String? section;
 
   const EditPersonalSectionWidget({
     super.key,
     required this.initialValues,
     required this.onChanged,
-    this.namesLocked = false,
+    this.namesLocked = true,
+    this.section,
   });
 
   @override
@@ -34,6 +46,7 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
   late final TextEditingController _casteOtherController;
   late final TextEditingController _jobOtherController;
   late final TextEditingController _educationOtherController;
+  late final TextEditingController _countryOtherController;
   late final TextEditingController _cityOtherController;
   late final TextEditingController _stayReasonOtherController;
   String? _religionSelection;
@@ -42,6 +55,7 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
   String? _educationSelection;
   String? _genderSelection;
   String? _maritalStatusSelection;
+  String _countrySelection = 'India';
   String? _stateSelection;
   String? _citySelection;
   String? _stayDurationSelection;
@@ -50,15 +64,25 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
   bool _currentCitySameAsPrimaryAddress = false;
 
   static const _fields = [
-    {'key': 'firstName', 'label': 'First Name', 'hint': 'Enter first name', 'required': 'true'},
-    {'key': 'lastName', 'label': 'Last Name', 'hint': 'Enter last name', 'required': 'true'},
-    {'key': 'otherName', 'label': 'Other Name (Optional)', 'hint': 'Any other name you go by'},
-    {'key': 'dob', 'label': 'Date of Birth', 'hint': 'e.g. 14 March 1998'},
     {
-      'key': 'birthTime',
-      'label': 'Time of Birth',
-      'hint': 'HH:MM (24-hour time)',
+      'key': 'firstName',
+      'label': 'First Name',
+      'hint': 'Enter first name',
+      'required': 'true',
     },
+    {
+      'key': 'lastName',
+      'label': 'Last Name',
+      'hint': 'Enter last name',
+      'required': 'true',
+    },
+    {
+      'key': 'otherName',
+      'label': 'Other Name (Optional)',
+      'hint': 'Any other name you go by',
+    },
+    {'key': 'dob', 'label': 'Date of Birth', 'hint': 'DD/MM/YYYY'},
+    {'key': 'birthTime', 'label': 'Time of Birth', 'hint': 'e.g. 07:30 PM'},
     {
       'key': 'birthCity',
       'label': 'City of Birth',
@@ -87,17 +111,29 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
     },
     {'key': 'religion', 'label': 'Religion', 'hint': 'e.g. Hindu'},
     {'key': 'caste', 'label': 'Caste', 'hint': 'e.g. Brahmin'},
+    {'key': 'drinkingStatus', 'label': 'Drinking', 'hint': 'Select an option'},
+    {'key': 'smokingStatus', 'label': 'Smoking', 'hint': 'Select an option'},
     {'key': 'job', 'label': 'Occupation', 'hint': 'e.g. Software Engineer'},
+    {
+      'key': 'yearlyIncome',
+      'label': 'Yearly Income',
+      'hint': 'Select yearly income',
+    },
     {'key': 'education', 'label': 'Education', 'hint': 'e.g. B.Tech, IIT'},
     {'key': 'schoolName', 'label': 'School', 'hint': 'School name'},
     {'key': 'collegeName', 'label': 'College', 'hint': 'College name'},
     {'key': 'universityName', 'label': 'University', 'hint': 'University name'},
+    {'key': 'countryName', 'label': 'Country', 'hint': 'Select country'},
     {
       'key': 'stateName',
       'label': 'State / Union Territory',
       'hint': 'Select state or Union Territory',
     },
-    {'key': 'city', 'label': 'City', 'hint': 'Select city'},
+    {
+      'key': 'city',
+      'label': 'City / District',
+      'hint': 'Select city or district',
+    },
     {
       'key': 'primaryAddressStayPeriod',
       'label': 'Primary Address Stay Period',
@@ -119,14 +155,61 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
       'hint': 'Select duration',
     },
     {'key': 'stayReason', 'label': 'Reason for Stay', 'hint': 'Select reason'},
-    {'key': 'heightCm', 'label': 'Height', 'hint': 'e.g. 163 cm'},
-    {'key': 'weightKg', 'label': 'Weight', 'hint': 'e.g. 55 kg'},
-    {
-      'key': 'facebookLink',
-      'label': 'Facebook Profile Link (Optional)',
-      'hint': 'https://facebook.com/...',
-    },
+    {'key': 'heightCm', 'label': 'Height (cm)', 'hint': 'e.g. 163'},
+    {'key': 'weightKg', 'label': 'Weight (kg)', 'hint': 'e.g. 55'},
   ];
+
+  static const _personalKeys = {
+    'firstName',
+    'lastName',
+    'otherName',
+    'dob',
+    'birthTime',
+    'birthCity',
+    'birthDistrict',
+    'birthState',
+    'gender',
+    'maritalStatus',
+    'motherTongue',
+    'religion',
+    'caste',
+    'drinkingStatus',
+    'smokingStatus',
+  };
+
+  static const _lifestyleChoices = [
+    'No',
+    'Occasionally',
+    'Yes',
+    'Prefer not to say',
+  ];
+
+  static const _professionalKeys = {'job', 'yearlyIncome'};
+  static const _educationKeys = {
+    'education',
+    'schoolName',
+    'collegeName',
+    'universityName',
+  };
+
+  List<Map<String, String>> get _visibleFields {
+    final section = widget.section;
+    if (section == null) return _fields;
+    return [
+      for (final f in _fields)
+        if (_sectionOf(f['key']!) == section) f,
+    ];
+  }
+
+  String _sectionOf(String key) => _personalKeys.contains(key)
+      ? 'personal'
+      : _professionalKeys.contains(key)
+      ? 'professional'
+      : _educationKeys.contains(key)
+      ? 'education'
+      : key == 'heightCm' || key == 'weightKg'
+      ? 'physical'
+      : 'location';
 
   @override
   void initState() {
@@ -134,7 +217,9 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
     _controllers = {
       for (final f in _fields)
         f['key']!: TextEditingController(
-          text: widget.initialValues[f['key']] ?? '',
+          text: f['key'] == 'dob'
+              ? formatDobDdMmYyyy(widget.initialValues['dob'] ?? '')
+              : widget.initialValues[f['key']] ?? '',
         ),
     };
     for (final entry in _controllers.entries) {
@@ -171,6 +256,17 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
     _currentCitySameAsPrimaryAddress =
         widget.initialValues['currentCitySameAsPrimaryAddress'] == 'true';
 
+    final initialCountry = widget.initialValues['countryName']?.trim();
+    final country = initialCountry == null || initialCountry.isEmpty
+        ? 'India'
+        : initialCountry;
+    _countrySelection =
+        country == 'India' || kPartnerCountries.contains(country)
+        ? country
+        : 'Other country';
+    _countryOtherController = TextEditingController(
+      text: _countrySelection == 'Other country' ? country : '',
+    );
     final parsedPlace = parseIndianPlace(widget.initialValues['place'] ?? '');
     final initialState = widget.initialValues['stateName']?.isNotEmpty == true
         ? widget.initialValues['stateName']!
@@ -181,7 +277,7 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
     final initialCity = widget.initialValues['city']?.isNotEmpty == true
         ? widget.initialValues['city']!
         : parsedPlace.city;
-    final cityOptions = citiesForState(_stateSelection);
+    final cityOptions = _localitiesForState(_stateSelection);
     _citySelection = cityOptions.contains(initialCity)
         ? initialCity
         : (initialCity.isEmpty ? null : kLocationOther);
@@ -255,21 +351,25 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
         _controllers['city']!.text = _cityOtherController.text;
       }
     });
-    _stayReasonOtherController.addListener(() {
-      _motherTongueOtherController.addListener(() {
-        if (_motherTongueSelection == 'Other') {
-          _controllers['motherTongue']!.text =
-              _motherTongueOtherController.text;
-        }
-      });
-      for (final controller in [
-        _schoolController,
-        _collegeController,
-        _universityController,
-        _primaryAddressStayPeriodController,
-      ]) {
-        controller.addListener(_notifyChange);
+    _countryOtherController.addListener(() {
+      if (_countrySelection == 'Other country') {
+        _controllers['countryName']!.text = _countryOtherController.text;
       }
+    });
+    _motherTongueOtherController.addListener(() {
+      if (_motherTongueSelection == 'Other') {
+        _controllers['motherTongue']!.text = _motherTongueOtherController.text;
+      }
+    });
+    for (final controller in [
+      _schoolController,
+      _collegeController,
+      _universityController,
+      _primaryAddressStayPeriodController,
+    ]) {
+      controller.addListener(_notifyChange);
+    }
+    _stayReasonOtherController.addListener(() {
       if (_stayReasonSelection == kLocationOther) {
         _controllers['stayReason']!.text = _stayReasonOtherController.text;
       }
@@ -281,18 +381,35 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
     return value.isEmpty ? null : kProfessionalOtherOption;
   }
 
+  List<String> _localitiesForState(String? state) {
+    final options = {
+      ...?kIndianCitiesByState[state],
+      ...?kIndianDistrictsByState[state],
+    }.toList()..sort();
+    return [...options, kLocationOther];
+  }
+
   void _notifyChange() {
     final values = {
       for (final entry in _controllers.entries) entry.key: entry.value.text,
     };
-    final city = _citySelection == kLocationOther
-        ? _cityOtherController.text.trim()
-        : (_citySelection ?? '');
-    values['stateName'] = _stateSelection ?? '';
+    final isIndia = _countrySelection == 'India';
+    final state = isIndia
+        ? (_stateSelection ?? '')
+        : _controllers['stateName']!.text.trim();
+    final city = isIndia
+        ? (_citySelection == kLocationOther
+              ? _cityOtherController.text.trim()
+              : (_citySelection ?? ''))
+        : _controllers['city']!.text.trim();
+    values['countryName'] = _countrySelection == 'Other country'
+        ? _countryOtherController.text.trim()
+        : _countrySelection;
+    values['stateName'] = state;
     values['city'] = city;
     values['place'] = city.isEmpty
         ? ''
-        : (_stateSelection == null ? city : '$city, $_stateSelection');
+        : (state.isEmpty ? city : '$city, $state');
     values['stayDuration'] = _stayDurationSelection ?? '';
     values['stayReason'] = _stayReasonSelection == kLocationOther
         ? _stayReasonOtherController.text.trim()
@@ -366,14 +483,28 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
   }
 
   void _onStateSelected(String? value) {
+    if (value == _stateSelection) return;
     setState(() {
       _stateSelection = value;
-      if (_citySelection != kLocationOther) {
-        _citySelection = null;
-        _cityOtherController.clear();
-        _controllers['city']!.clear();
-      }
+      _citySelection = null;
+      _cityOtherController.clear();
+      _controllers['city']!.clear();
       _controllers['stateName']!.text = value ?? '';
+    });
+    _notifyChange();
+  }
+
+  void _onCountrySelected(String? value) {
+    if (value == null || value == _countrySelection) return;
+    setState(() {
+      _countrySelection = value;
+      _stateSelection = null;
+      _citySelection = null;
+      _countryOtherController.clear();
+      _cityOtherController.clear();
+      _controllers['stateName']!.clear();
+      _controllers['city']!.clear();
+      _controllers['countryName']!.text = value == 'Other country' ? '' : value;
     });
     _notifyChange();
   }
@@ -407,6 +538,7 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
     _casteOtherController.dispose();
     _jobOtherController.dispose();
     _educationOtherController.dispose();
+    _countryOtherController.dispose();
     _cityOtherController.dispose();
     _stayReasonOtherController.dispose();
     _motherTongueOtherController.dispose();
@@ -425,22 +557,23 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
         filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
         child: Container(
           decoration: BoxDecoration(
-            color: const Color(0xFF1E1520).withAlpha(204),
+            color: AppColors.surface.withAlpha(204),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0x1AFFFFFF), width: 1),
+            border: Border.all(color: AppColors.line10, width: 1),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildHeader(),
-              const Divider(height: 1, color: Color(0x1AFFFFFF), thickness: 1),
+              Divider(height: 1, color: AppColors.line10, thickness: 1),
               Padding(
                 padding: const EdgeInsets.all(14),
                 child: Column(
                   children: [
-                    for (int i = 0; i < _fields.length; i++) ...[
-                      _buildField(_fields[i]),
-                      if (i < _fields.length - 1) const SizedBox(height: 12),
+                    for (int i = 0; i < _visibleFields.length; i++) ...[
+                      _buildField(_visibleFields[i]),
+                      if (i < _visibleFields.length - 1)
+                        const SizedBox(height: 12),
                     ],
                   ],
                 ),
@@ -463,20 +596,34 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
               color: const Color(0xFFC8556A).withAlpha(31),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Icon(
-              Icons.person_outline_rounded,
+            child: Icon(
+              widget.section == 'professional'
+                  ? Icons.work_outline_rounded
+                  : widget.section == 'education'
+                  ? Icons.school_outlined
+                  : widget.section == 'location'
+                  ? Icons.location_on_outlined
+                  : Icons.person_outline_rounded,
               size: 16,
-              color: Color(0xFFC8556A),
+              color: const Color(0xFFC8556A),
             ),
           ),
           const SizedBox(width: 10),
-          const Text(
-            'Personal & Professional',
+          Text(
+            widget.section == 'personal'
+                ? 'Personal Information'
+                : widget.section == 'professional'
+                ? 'Professional Details'
+                : widget.section == 'education'
+                ? 'Educational Details'
+                : widget.section == 'location'
+                ? 'Location & Physical Details'
+                : 'Personal & Professional',
             style: TextStyle(
               fontFamily: 'Plus Jakarta Sans',
               fontSize: 14,
               fontWeight: FontWeight.w600,
-              color: Color(0xFFEEE0F0),
+              color: AppColors.text,
             ),
           ),
         ],
@@ -495,10 +642,10 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
             controller: _controllers['dob'],
             readOnly: true,
             onTap: _selectDateOfBirth,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Plus Jakarta Sans',
               fontSize: 13,
-              color: Color(0xFFEEE0F0),
+              color: AppColors.text,
             ),
             decoration: _fieldDecoration(hintText: 'Select your birth date'),
           ),
@@ -532,7 +679,18 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
         onChanged: _onEducationSelected,
       );
     }
+    if (field['key'] == 'yearlyIncome') {
+      return _buildChoiceField(
+        field: field,
+        value: _controllers['yearlyIncome']!.text.isEmpty
+            ? null
+            : _controllers['yearlyIncome']!.text,
+        options: kYearlyIncomeOptions,
+        onChanged: (value) => _controllers['yearlyIncome']!.text = value ?? '',
+      );
+    }
     if (field['key'] == 'gender') {
+      if (widget.namesLocked) return _buildLockedGenderField(field);
       return _buildChoiceField(
         field: field,
         value: _genderSelection,
@@ -548,26 +706,91 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
         onChanged: _onMaritalStatusSelected,
       );
     }
+    if (field['key'] == 'drinkingStatus' || field['key'] == 'smokingStatus') {
+      final controller = _controllers[field['key']]!;
+      return _buildChoiceField(
+        field: field,
+        value: controller.text.isEmpty ? null : controller.text,
+        options: [
+          ..._lifestyleChoices,
+          if (controller.text.isNotEmpty &&
+              !_lifestyleChoices.contains(controller.text))
+            controller.text,
+        ],
+        onChanged: (value) => controller.text = value ?? '',
+      );
+    }
+    if (field['key'] == 'countryName') {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildChoiceField(
+            field: field,
+            value: _countrySelection,
+            options: ['India', ...kPartnerCountries],
+            onChanged: _onCountrySelected,
+            keyName: 'personal_country',
+          ),
+          if (_countrySelection == 'Other country') ...[
+            const SizedBox(height: 8),
+            TextFormField(
+              key: const ValueKey('personal_country_other'),
+              controller: _countryOtherController,
+              maxLength: 100,
+              decoration: _fieldDecoration(hintText: 'Enter your country'),
+            ),
+          ],
+        ],
+      );
+    }
+    if (field['key'] == 'stateName' && _countrySelection != 'India') {
+      return _buildTextField(
+        'State / Province',
+        _controllers['stateName']!,
+        'Enter state or province',
+        keyName: 'personal_foreign_state',
+      );
+    }
+    if (field['key'] == 'city' && _countrySelection != 'India') {
+      return _buildTextField(
+        'City / District',
+        _controllers['city']!,
+        'Enter city or district',
+        keyName: 'personal_foreign_city',
+      );
+    }
     if (field['key'] == 'stateName') {
       return _buildChoiceField(
         field: field,
         value: _stateSelection,
         options: kIndianStatesAndUnionTerritories,
         onChanged: _onStateSelected,
+        keyName: 'personal_state',
       );
     }
     if (field['key'] == 'city') return _buildCityField(field);
     if (field['key'] == 'schoolName') {
-      return _buildTextField('School', _schoolController, 'School name');
+      return _buildTextField(
+        'School',
+        _schoolController,
+        'School name',
+        keyName: 'personal_school_name',
+      );
     }
     if (field['key'] == 'collegeName') {
-      return _buildTextField('College', _collegeController, 'College name');
+      return _buildTextField(
+        'College',
+        _collegeController,
+        'College name',
+        keyName: 'personal_college_name',
+      );
     }
     if (field['key'] == 'universityName') {
       return _buildTextField(
         'University',
         _universityController,
         'University name',
+        keyName: 'personal_university_name',
       );
     }
     if (field['key'] == 'primaryAddressStayPeriod') {
@@ -594,7 +817,8 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
     }
     if (field['key'] == 'stayReason') return _buildStayReasonField(field);
     final isLockedName =
-        widget.namesLocked && (field['key'] == 'firstName' || field['key'] == 'lastName');
+        widget.namesLocked &&
+        (field['key'] == 'firstName' || field['key'] == 'lastName');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -604,36 +828,57 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
             if (field['required'] == 'true')
               const Text(
                 ' *',
-                style: TextStyle(color: Color(0xFFE57373), fontWeight: FontWeight.w700),
+                style: TextStyle(
+                  color: Color(0xFFE57373),
+                  fontWeight: FontWeight.w700,
+                ),
               ),
           ],
         ),
         const SizedBox(height: 4),
         TextFormField(
+          key: ValueKey('personal_${field['key']}'),
           controller: _controllers[field['key']],
           readOnly: isLockedName,
-          validator: field['required'] == 'true'
-              ? (value) => (value == null || value.trim().isEmpty)
-                  ? '${field['label']} is required'
-                  : null
-              : null,
+          validator: (value) => _validateField(field, value),
           style: TextStyle(
             fontFamily: 'Plus Jakarta Sans',
             fontSize: 13,
-            color: isLockedName ? const Color(0xFF9A8A9E) : const Color(0xFFEEE0F0),
+            color: isLockedName ? AppColors.muted : AppColors.text,
           ),
           decoration: _fieldDecoration(hintText: field['hint']).copyWith(
             suffixIcon: isLockedName
-                ? const Icon(Icons.lock_outline_rounded, size: 16, color: Color(0xFF9A8A9E))
+                ? Icon(
+                    Icons.lock_outline_rounded,
+                    size: 16,
+                    color: AppColors.muted,
+                  )
                 : null,
           ),
+          onChanged: (value) {
+            // Filter out numbers from text-only fields
+            final fieldKey = field['key']!;
+            if (isTextOnlyField(fieldKey)) {
+              final filtered = removeNumbers(value);
+              if (filtered != value) {
+                _controllers[fieldKey]!.text = filtered;
+                _controllers[fieldKey]!.selection = TextSelection.fromPosition(
+                  TextPosition(offset: filtered.length),
+                );
+              }
+            }
+          },
         ),
         if (isLockedName)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 4),
             child: Text(
-              'Locked after Aadhar name verification',
-              style: TextStyle(fontFamily: 'Plus Jakarta Sans', fontSize: 10, color: Color(0xFF9A8A9E)),
+              'Cannot be changed after sign up',
+              style: TextStyle(
+                fontFamily: 'Plus Jakarta Sans',
+                fontSize: 10,
+                color: AppColors.muted,
+              ),
             ),
           ),
       ],
@@ -643,20 +888,22 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
   Future<void> _selectDateOfBirth() async {
     final now = DateTime.now();
     final initial =
-        DateTime.tryParse(_controllers['dob']!.text) ??
+        parseProfileDateOfBirth(_controllers['dob']!.text) ??
         DateTime(now.year - 25, now.month, now.day);
     final picked = await showDatePicker(
       context: context,
       initialDate: initial.isAfter(now) ? now : initial,
       firstDate: DateTime(1900),
       lastDate: now,
+      locale: const Locale('en', 'GB'),
       helpText: 'Select date of birth',
+      fieldHintText: 'dd/mm/yyyy',
     );
     if (picked == null || !mounted) return;
     _controllers['dob']!.text =
-        '${picked.year.toString().padLeft(4, '0')}-'
-        '${picked.month.toString().padLeft(2, '0')}-'
-        '${picked.day.toString().padLeft(2, '0')}';
+        '${picked.day.toString().padLeft(2, '0')}/'
+        '${picked.month.toString().padLeft(2, '0')}/'
+        '${picked.year.toString().padLeft(4, '0')}';
     _notifyChange();
   }
 
@@ -694,12 +941,12 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
       color: Colors.transparent,
       child: SwitchListTile.adaptive(
         contentPadding: EdgeInsets.zero,
-        title: const Text(
+        title: Text(
           'Current city same as primary address',
           style: TextStyle(
             fontFamily: 'Plus Jakarta Sans',
             fontSize: 12,
-            color: Color(0xFFEEE0F0),
+            color: AppColors.text,
           ),
         ),
         value: _currentCitySameAsPrimaryAddress,
@@ -715,20 +962,34 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
   Widget _buildTextField(
     String label,
     TextEditingController controller,
-    String hint,
-  ) => Column(
+    String hint, {
+    String? keyName,
+  }) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       _buildLabel(label),
       const SizedBox(height: 4),
       TextFormField(
+        key: keyName == null ? null : ValueKey(keyName),
         controller: controller,
-        style: const TextStyle(
+        style: TextStyle(
           fontFamily: 'Plus Jakarta Sans',
           fontSize: 13,
-          color: Color(0xFFEEE0F0),
+          color: AppColors.text,
         ),
         decoration: _fieldDecoration(hintText: hint),
+        onChanged: (value) {
+          // Filter out numbers from text-only fields
+          if (isTextOnlyField(keyName ?? '')) {
+            final filtered = removeNumbers(value);
+            if (filtered != value) {
+              controller.text = filtered;
+              controller.selection = TextSelection.fromPosition(
+                TextPosition(offset: filtered.length),
+              );
+            }
+          }
+        },
       ),
     ],
   );
@@ -737,22 +998,22 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildLabel(field['label']!),
-        const SizedBox(height: 4),
-        _buildDropdown(
+        SearchableOptionField(
+          key: const ValueKey('personal-religion'),
+          label: field['label']!,
           value: _religionSelection,
-          hint: 'Select religion',
-          items: kReligions,
+          hint: 'Search religion',
+          options: kReligions,
           onChanged: _onReligionSelected,
         ),
         if (_religionSelection == kOtherOption) ...[
           const SizedBox(height: 8),
           TextFormField(
             controller: _religionOtherController,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Plus Jakarta Sans',
               fontSize: 13,
-              color: Color(0xFFEEE0F0),
+              color: AppColors.text,
             ),
             decoration: _fieldDecoration(hintText: 'Enter your religion'),
           ),
@@ -766,24 +1027,24 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildLabel(field['label']!),
-        const SizedBox(height: 4),
-        _buildDropdown(
+        SearchableOptionField(
+          key: ValueKey('personal-caste-$_religionSelection'),
+          label: field['label']!,
           value: casteOptions.contains(_casteSelection)
               ? _casteSelection
               : null,
-          hint: 'Select caste / community',
-          items: casteOptions,
+          hint: 'Search caste / community',
+          options: casteOptions,
           onChanged: _onCasteSelected,
         ),
         if (_casteSelection == kOtherOption) ...[
           const SizedBox(height: 8),
           TextFormField(
             controller: _casteOtherController,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Plus Jakarta Sans',
               fontSize: 13,
-              color: Color(0xFFEEE0F0),
+              color: AppColors.text,
             ),
             decoration: _fieldDecoration(hintText: 'Enter your caste'),
           ),
@@ -809,21 +1070,35 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
           value: value,
           hint: 'Select ${field['label']!.toLowerCase()}',
           items: options,
+          keyName: 'personal_${field['key']}',
           onChanged: onChanged,
         ),
         if (value == kProfessionalOtherOption) ...[
           const SizedBox(height: 8),
           TextFormField(
+            key: ValueKey('personal_${fieldKey}_other'),
             controller: otherController,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Plus Jakarta Sans',
               fontSize: 13,
-              color: Color(0xFFEEE0F0),
+              color: AppColors.text,
             ),
             decoration: _fieldDecoration(
               hintText:
                   'Enter ${fieldKey == 'job' ? 'your occupation' : 'your education'}',
             ),
+            onChanged: (value) {
+              // Filter out numbers from text-only fields
+              if (isTextOnlyField(fieldKey)) {
+                final filtered = removeNumbers(value);
+                if (filtered != value) {
+                  otherController.text = filtered;
+                  otherController.selection = TextSelection.fromPosition(
+                    TextPosition(offset: filtered.length),
+                  );
+                }
+              }
+            },
           ),
         ],
       ],
@@ -835,6 +1110,7 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
     required String? value,
     required List<String> options,
     required ValueChanged<String?> onChanged,
+    String? keyName,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -846,6 +1122,7 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
           hint: field['hint']!,
           items: options,
           onChanged: onChanged,
+          keyName: keyName,
         ),
       ],
     );
@@ -864,17 +1141,18 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
               : field['hint']!,
           items: _stateSelection == null
               ? const []
-              : citiesForState(_stateSelection),
+              : _localitiesForState(_stateSelection),
           onChanged: _stateSelection == null ? null : _onCitySelected,
+          keyName: 'personal_city_${_stateSelection ?? 'none'}',
         ),
         if (_citySelection == kLocationOther) ...[
           const SizedBox(height: 8),
           TextFormField(
             controller: _cityOtherController,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Plus Jakarta Sans',
               fontSize: 13,
-              color: Color(0xFFEEE0F0),
+              color: AppColors.text,
             ),
             decoration: _fieldDecoration(hintText: 'Enter your city'),
           ),
@@ -899,10 +1177,10 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
           const SizedBox(height: 8),
           TextFormField(
             controller: _stayReasonOtherController,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Plus Jakarta Sans',
               fontSize: 13,
-              color: Color(0xFFEEE0F0),
+              color: AppColors.text,
             ),
             decoration: _fieldDecoration(hintText: 'Enter your reason'),
           ),
@@ -911,16 +1189,138 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
     );
   }
 
+  Widget _buildLockedGenderField(Map<String, String> field) {
+    final current = _genderSelection ?? '';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildLabel(field['label']!),
+        const SizedBox(height: 4),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: const Color(0x0DFFFFFF),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppColors.line10),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  current.isEmpty ? 'Not set' : current,
+                  style: TextStyle(
+                    fontFamily: 'Plus Jakarta Sans',
+                    fontSize: 13,
+                    color: AppColors.muted,
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.lock_outline_rounded,
+                size: 16,
+                color: AppColors.muted,
+              ),
+            ],
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: () => _requestGenderChange(current),
+            child: const Text('Request to change'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _requestGenderChange(String current) async {
+    var selected = current == 'Male' ? 'Female' : 'Male';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Request gender change'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Select your correct gender. The request will be sent for verification.',
+              ),
+              for (final option in kProfileGenders)
+                RadioListTile<String>(
+                  value: option,
+                  groupValue: selected,
+                  title: Text(option),
+                  onChanged: (value) =>
+                      setDialogState(() => selected = value ?? selected),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Send request'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final sent = await SupabaseService.instance.requestGenderChange(
+      currentGender: current,
+      requestedGender: selected,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          sent
+              ? 'Request sent for verification.'
+              : 'Could not send the request. You may already have one pending.',
+        ),
+      ),
+    );
+  }
+
   Widget _buildLabel(String label) {
     return Text(
       label,
-      style: const TextStyle(
+      style: TextStyle(
         fontFamily: 'Plus Jakarta Sans',
         fontSize: 11,
         fontWeight: FontWeight.w500,
-        color: Color(0xFF9A8A9E),
+        color: AppColors.muted,
       ),
     );
+  }
+
+  /// First name must be a single word; last name may contain multiple
+  /// words/initials (e.g. "D. K." or "Sharma Rao").
+  static final RegExp _firstNamePattern = RegExp(r"^[A-Za-z'-]+$");
+  static final RegExp _lastNamePattern = RegExp(r"^[A-Za-z][A-Za-z'.\- ]*$");
+
+  String? _validateField(Map<String, String> field, String? value) {
+    final trimmed = value?.trim() ?? '';
+    if (field['required'] == 'true' && trimmed.isEmpty) {
+      return '${field['label']} is required';
+    }
+    if (trimmed.isEmpty) return null;
+    if (field['key'] == 'firstName') {
+      if (trimmed.contains(' ') || !_firstNamePattern.hasMatch(trimmed)) {
+        return 'First name must be a single word';
+      }
+    }
+    if (field['key'] == 'lastName' && !_lastNamePattern.hasMatch(trimmed)) {
+      return 'Enter a valid last name';
+    }
+    return null;
   }
 
   Widget _buildDropdown({
@@ -928,20 +1328,19 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
     required String hint,
     required List<String> items,
     required ValueChanged<String?>? onChanged,
+    String? keyName,
   }) {
     return DropdownButtonFormField<String>(
+      key: keyName == null ? null : ValueKey(keyName),
       initialValue: value,
       isExpanded: true,
-      dropdownColor: const Color(0xFF1E1520),
-      style: const TextStyle(
+      dropdownColor: AppColors.surface,
+      style: TextStyle(
         fontFamily: 'Plus Jakarta Sans',
         fontSize: 13,
-        color: Color(0xFFEEE0F0),
+        color: AppColors.text,
       ),
-      icon: const Icon(
-        Icons.keyboard_arrow_down_rounded,
-        color: Color(0xFF9A8A9E),
-      ),
+      icon: Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.muted),
       decoration: _fieldDecoration(hintText: hint),
       items: [
         for (final item in items)
@@ -960,15 +1359,15 @@ class _EditPersonalSectionWidgetState extends State<EditPersonalSectionWidget> {
         color: Color(0x559A8A9E),
       ),
       filled: true,
-      fillColor: const Color(0xFF120D16).withAlpha(128),
+      fillColor: AppColors.bg.withAlpha(128),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0x1AFFFFFF), width: 1),
+        borderSide: BorderSide(color: AppColors.line10, width: 1),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0x1AFFFFFF), width: 1),
+        borderSide: BorderSide(color: AppColors.line10, width: 1),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),

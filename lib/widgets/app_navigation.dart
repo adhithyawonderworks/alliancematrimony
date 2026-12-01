@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../services/app_localizations.dart';
 import '../services/supabase_service.dart';
 import '../presentation/my_profile_screen/my_profile_screen.dart';
+import '../presentation/browse_profiles_screen/browse_profiles_screen.dart';
+import 'package:adithyamatrimony/theme/app_colors.dart';
 
 class _TabSpec {
   final String labelKey;
@@ -27,13 +29,14 @@ class AppNavigation extends StatefulWidget {
   State<AppNavigation> createState() => _AppNavigationState();
 }
 
-class _AppNavigationState extends State<AppNavigation> {
+class _AppNavigationState extends State<AppNavigation>
+    with SingleTickerProviderStateMixin {
   int _selectedVisualIndex = 0;
   final AppLocalizations _localizations = AppLocalizations();
   final SupabaseService _supabase = SupabaseService.instance;
 
   int _pendingInterestsCount = 0;
-  int _unreadNotificationCount = 0;
+  late final AnimationController _heartController;
 
   static const List<_TabSpec> _tabs = [
     _TabSpec(
@@ -55,12 +58,6 @@ class _AppNavigationState extends State<AppNavigation> {
       branchIndex: 2,
     ),
     _TabSpec(
-      labelKey: 'messages',
-      icon: Icons.chat_bubble_outline_rounded,
-      selectedIcon: Icons.chat_bubble_rounded,
-      branchIndex: 3,
-    ),
-    _TabSpec(
       labelKey: 'my_profile',
       icon: Icons.person_outline_rounded,
       selectedIcon: Icons.person_rounded,
@@ -71,23 +68,38 @@ class _AppNavigationState extends State<AppNavigation> {
   @override
   void initState() {
     super.initState();
+    _heartController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 850),
+      lowerBound: 0.94,
+      upperBound: 1.06,
+    )..repeat(reverse: true);
     _localizations.addListener(_onLanguageChanged);
     _loadPendingCount();
-    _loadUnreadNotificationCount();
     _supabase.subscribeToInterests(onUpdate: _loadPendingCount);
-    _supabase.subscribeToNotifications(
-      onNew: (_) => _loadUnreadNotificationCount(),
-    );
   }
 
   @override
   void dispose() {
     _localizations.removeListener(_onLanguageChanged);
+    _heartController.dispose();
     super.dispose();
   }
 
   void _onLanguageChanged() {
     if (mounted) setState(() {});
+  }
+
+  @override
+  void didUpdateWidget(covariant AppNavigation oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final branchIndex = widget.navigationShell.currentIndex;
+    final tabIndex = _tabs.indexWhere((tab) => tab.branchIndex == branchIndex);
+    if (tabIndex >= 0 && tabIndex != _selectedVisualIndex) {
+      _selectedVisualIndex = tabIndex;
+    } else if (branchIndex == 3) {
+      _selectedVisualIndex = -1;
+    }
   }
 
   Future<void> _loadPendingCount() async {
@@ -96,9 +108,175 @@ class _AppNavigationState extends State<AppNavigation> {
     if (mounted) setState(() => _pendingInterestsCount = count);
   }
 
-  Future<void> _loadUnreadNotificationCount() async {
-    final count = await _supabase.fetchUnreadNotificationCount();
-    if (mounted) setState(() => _unreadNotificationCount = count);
+  Future<void> _openMessages() async {
+    if (widget.navigationShell.currentIndex == 4 &&
+        !await MyProfileScreen.savePendingEdits()) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _selectedVisualIndex = -1);
+    widget.navigationShell.goBranch(3);
+  }
+
+  Widget _buildTab(int index) {
+    final tab = _tabs[index];
+    final isActive = index == _selectedVisualIndex;
+    final showBadge = index == 1 && _pendingInterestsCount > 0;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () async {
+          if (widget.navigationShell.currentIndex == 4 &&
+              tab.branchIndex != 4 &&
+              !await MyProfileScreen.savePendingEdits()) {
+            return;
+          }
+          if (!mounted) return;
+          setState(() => _selectedVisualIndex = index);
+          widget.navigationShell.goBranch(
+            tab.branchIndex!,
+            initialLocation: tab.branchIndex == 0 ||
+                tab.branchIndex == 1 ||
+                tab.branchIndex == 2,
+          );
+          if (tab.branchIndex == 0) {
+            BrowseProfilesScreen.discoverTapped.value++;
+          }
+        },
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
+          decoration: BoxDecoration(
+            color: isActive
+                ? const Color(0xFFC8556A).withAlpha(46)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    child: Icon(
+                      isActive ? tab.selectedIcon : tab.icon,
+                      key: ValueKey(isActive),
+                      size: 22,
+                      color: isActive
+                          ? const Color(0xFFC8556A)
+                          : AppColors.muted2,
+                    ),
+                  ),
+                  if (showBadge)
+                    Positioned(
+                      top: -4,
+                      right: -6,
+                      child: Container(
+                        constraints: const BoxConstraints(
+                          minWidth: 16,
+                          minHeight: 16,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFC8556A),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: AppColors.surface,
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Text(
+                            _pendingInterestsCount > 99
+                              ? '99+'
+                              : '$_pendingInterestsCount',
+                          style: const TextStyle(
+                            fontFamily: 'Plus Jakarta Sans',
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 2),
+              AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 200),
+                style: TextStyle(
+                  fontFamily: 'Plus Jakarta Sans',
+                  fontSize: 10,
+                  fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+                  color: isActive
+                      ? const Color(0xFFC8556A)
+                      : AppColors.muted2,
+                ),
+                child: Text(
+                  tab.labelKey == 'matches'
+                      ? 'Matches'
+                      : _localizations.get(tab.labelKey),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRecommendationsButton() {
+    return SizedBox(
+      width: 62,
+      child: Center(
+        child: AnimatedBuilder(
+          animation: _heartController,
+          builder: (context, child) =>
+              Transform.scale(scale: _heartController.value, child: child),
+          child: Tooltip(
+            message: 'Messages',
+            child: Material(
+              color: Colors.transparent,
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: _openMessages,
+                customBorder: const CircleBorder(),
+                child: Ink(
+                  width: 50,
+                  height: 50,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFC8556A), Color(0xFFE8A87C)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFC8556A).withAlpha(90),
+                        blurRadius: 18,
+                        spreadRadius: 1,
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.chat_bubble_rounded,
+                    color: Colors.white,
+                    size: 23,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -106,135 +284,28 @@ class _AppNavigationState extends State<AppNavigation> {
     return Padding(
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).padding.bottom + 12,
-        left: 16,
-        right: 16,
+        left: 12,
+        right: 12,
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(32),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
           child: Container(
-            height: 64,
+            height: 68,
             decoration: BoxDecoration(
-              color: const Color(0xFF1E1520).withAlpha(179),
+              color: AppColors.surface.withAlpha(210),
               borderRadius: BorderRadius.circular(32),
-              border: Border.all(color: Colors.white.withAlpha(31), width: 1),
+              border: Border.all(color: AppColors.line10, width: 1),
             ),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: List.generate(_tabs.length, (i) {
-                final tab = _tabs[i];
-                final isActive = i == _selectedVisualIndex;
-                final totalBadgeCount =
-                    _pendingInterestsCount + _unreadNotificationCount;
-                final showBadge = i == 1 && totalBadgeCount > 0;
-                return GestureDetector(
-                  onTap: () async {
-                    if (widget.navigationShell.currentIndex == 4 &&
-                        tab.branchIndex != 4 &&
-                        !await MyProfileScreen.savePendingEdits()) {
-                      return;
-                    }
-                    if (!mounted) return;
-                    setState(() => _selectedVisualIndex = i);
-                    widget.navigationShell.goBranch(
-                      tab.branchIndex!,
-                      initialLocation:
-                          tab.branchIndex ==
-                          widget.navigationShell.currentIndex,
-                    );
-                  },
-                  behavior: HitTestBehavior.opaque,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 250),
-                    curve: Curves.easeOutCubic,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isActive
-                          ? const Color(0xFFC8556A).withAlpha(46)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 200),
-                              child: Icon(
-                                isActive ? tab.selectedIcon : tab.icon,
-                                key: ValueKey(isActive),
-                                size: 22,
-                                color: isActive
-                                    ? const Color(0xFFC8556A)
-                                    : const Color(0xFF8A7A90),
-                              ),
-                            ),
-                            if (showBadge)
-                              Positioned(
-                                top: -4,
-                                right: -6,
-                                child: Container(
-                                  constraints: const BoxConstraints(
-                                    minWidth: 16,
-                                    minHeight: 16,
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 4,
-                                    vertical: 1,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFC8556A),
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: const Color(0xFF1E1520),
-                                      width: 1.5,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    totalBadgeCount > 99
-                                        ? '99+'
-                                        : '$totalBadgeCount',
-                                    style: const TextStyle(
-                                      fontFamily: 'Plus Jakarta Sans',
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w700,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        AnimatedDefaultTextStyle(
-                          duration: const Duration(milliseconds: 200),
-                          style: TextStyle(
-                            fontFamily: 'Plus Jakarta Sans',
-                            fontSize: 9,
-                            fontWeight: isActive
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                            color: isActive
-                                ? const Color(0xFFC8556A)
-                                : const Color(0xFF8A7A90),
-                          ),
-                          child: Text(
-                            tab.labelKey == 'matches'
-                                ? 'Matches'
-                                : _localizations.get(tab.labelKey),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }),
+              children: [
+                _buildTab(0),
+                _buildTab(1),
+                _buildRecommendationsButton(),
+                _buildTab(2),
+                _buildTab(3),
+              ],
             ),
           ),
         ),

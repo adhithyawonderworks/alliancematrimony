@@ -1,6 +1,7 @@
-
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/profile_action_helpers.dart';
+import '../../widgets/paid_messaging_alert.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -8,7 +9,7 @@ import '../../routes/app_routes.dart';
 import '../../services/app_localizations.dart';
 import '../../services/supabase_service.dart';
 import '../chat_screen/chat_conversation_screen.dart';
-import '../../widgets/report_user_bottom_sheet.dart';
+import 'package:adithyamatrimony/theme/app_colors.dart';
 
 class MatchesScreen extends StatefulWidget {
   const MatchesScreen({super.key});
@@ -24,6 +25,8 @@ class _MatchesScreenState extends State<MatchesScreen>
 
   List<Map<String, dynamic>> _matches = [];
   bool _isLoading = true;
+  bool _loadFailed = false;
+  bool _showMatchHearts = false;
   RealtimeChannel? _channel;
 
   late AnimationController _animController;
@@ -54,12 +57,35 @@ class _MatchesScreenState extends State<MatchesScreen>
 
   Future<void> _loadMatches() async {
     if (!mounted) return;
-    setState(() => _isLoading = true);
-    final data = await _supabase.fetchMatches();
+    if (_matches.isEmpty) setState(() => _isLoading = true);
+    List<Map<String, dynamic>> data;
+    try {
+      data = await _supabase.fetchMatches(throwOnError: true);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _loadFailed = _matches.isEmpty;
+        });
+      }
+      return;
+    }
     if (mounted) {
+      _loadFailed = false;
+      final previousIds = _matches
+          .map((match) => (match['other_user_id'] ?? '').toString())
+          .where((id) => id.isNotEmpty)
+          .toSet();
+      final hasNewMatch =
+          _matches.isNotEmpty &&
+          data.any((match) {
+            final id = (match['other_user_id'] ?? '').toString();
+            return id.isNotEmpty && !previousIds.contains(id);
+          });
       setState(() {
         _matches = data;
         _isLoading = false;
+        _showMatchHearts = _showMatchHearts || hasNewMatch;
       });
       _animController.forward(from: 0);
     }
@@ -92,6 +118,13 @@ class _MatchesScreenState extends State<MatchesScreen>
   Future<void> _openChat(Map<String, dynamic> match) async {
     final otherUserId = match['other_user_id'] as String?;
     if (otherUserId == null) return;
+    if (!await saveProfileForAction(context, otherUserId)) return;
+    if (!mounted) return;
+    if (!await _supabase.hasActivePremiumAccess()) {
+      if (!mounted) return;
+      await showPaidMessagingAlert(context);
+      return;
+    }
 
     final profile = match['profile'] as Map<String, dynamic>?;
     final firstName = profile?['first_name'] as String? ?? 'Match';
@@ -119,22 +152,35 @@ class _MatchesScreenState extends State<MatchesScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF120D16),
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildHeader(),
-            Expanded(
-              child: _isLoading
-                  ? _buildLoadingState()
-                  : _matches.isEmpty
-                  ? _buildEmptyState()
-                  : _buildMatchesList(),
+      backgroundColor: AppColors.bg,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          SafeArea(
+            bottom: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildHeader(),
+                Expanded(
+                  child: _isLoading
+                      ? _buildLoadingState()
+                      : _loadFailed
+                      ? _buildErrorState()
+                      : _matches.isEmpty
+                      ? _buildEmptyState()
+                      : _buildMatchesList(),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+          if (_showMatchHearts)
+            _MatchHeartOverlay(
+              onComplete: () {
+                if (mounted) setState(() => _showMatchHearts = false);
+              },
+            ),
+        ],
       ),
     );
   }
@@ -167,11 +213,11 @@ class _MatchesScreenState extends State<MatchesScreen>
               const SizedBox(width: 12),
               Text(
                 'Matches',
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Plus Jakarta Sans',
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFFEEE0F0),
+                  color: AppColors.text,
                 ),
               ),
               const Spacer(),
@@ -200,12 +246,12 @@ class _MatchesScreenState extends State<MatchesScreen>
             ],
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Mutual connections — both of you said yes!',
             style: TextStyle(
               fontFamily: 'Plus Jakarta Sans',
               fontSize: 13,
-              color: Color(0xFF9A8A9E),
+              color: AppColors.muted,
             ),
           ),
         ],
@@ -217,7 +263,7 @@ class _MatchesScreenState extends State<MatchesScreen>
     return RefreshIndicator(
       onRefresh: _loadMatches,
       color: const Color(0xFFC8556A),
-      backgroundColor: const Color(0xFF1E1520),
+      backgroundColor: AppColors.surface,
       child: ListView.builder(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 120),
         itemCount: _matches.length,
@@ -234,13 +280,9 @@ class _MatchesScreenState extends State<MatchesScreen>
     final firstName = profile?['first_name'] as String? ?? 'Unknown';
     final lastName = profile?['last_name'] as String? ?? '';
     final name = lastName.isNotEmpty ? '$firstName $lastName' : firstName;
-    final age = profile?['age'] as int?;
-    final job = profile?['job'] as String? ?? '';
-    final place = profile?['place'] as String? ?? '';
     final imageUrl = profile?['image_url'] as String? ?? '';
     final isVerified = profile?['is_verified'] as bool? ?? false;
     final matchedAt = _formatTimestamp(match['updated_at'] as String?);
-    final otherUserId = match['other_user_id'] as String? ?? '';
 
     final delay = index * 0.08;
     final animation = CurvedAnimation(
@@ -263,7 +305,7 @@ class _MatchesScreenState extends State<MatchesScreen>
         child: Container(
           margin: const EdgeInsets.only(bottom: 12),
           decoration: BoxDecoration(
-            color: const Color(0xFF1E1520),
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: const Color(0xFFC8556A).withAlpha(51),
@@ -292,77 +334,88 @@ class _MatchesScreenState extends State<MatchesScreen>
                   child: Row(
                     children: [
                       // Avatar
-                      Stack(
-                        children: [
-                          Container(
-                            width: 64,
-                            height: 64,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(14),
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFFC8556A), Color(0xFFE8A87C)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                            ),
-                            child: imageUrl.isNotEmpty
-                                ? ClipRRect(
-                                    borderRadius: BorderRadius.circular(14),
-                                    child: CachedNetworkImage(
-                                      imageUrl: imageUrl,
-                                      fit: BoxFit.cover,
-                                      placeholder: (_, __) => const Center(
-                                        child: Icon(
-                                          Icons.person_rounded,
-                                          color: Colors.white54,
-                                          size: 28,
-                                        ),
-                                      ),
-                                      errorWidget: (_, __, ___) => const Center(
-                                        child: Icon(
-                                          Icons.person_rounded,
-                                          color: Colors.white54,
-                                          size: 28,
-                                        ),
-                                      ),
-                                    ),
-                                  )
-                                : const Center(
-                                    child: Icon(
-                                      Icons.person_rounded,
-                                      color: Colors.white54,
-                                      size: 28,
-                                    ),
-                                  ),
-                          ),
-                          // Match badge
-                          Positioned(
-                            bottom: -2,
-                            right: -2,
-                            child: Container(
-                              width: 22,
-                              height: 22,
+                      GestureDetector(
+                        onTap: () => openChatMemberProfile(
+                          context,
+                          (match['other_user_id'] ?? '').toString(),
+                          onMessage: () => _openChat(match),
+                        ),
+                        child: Stack(
+                          children: [
+                            Container(
+                              width: 64,
+                              height: 64,
                               decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
                                 gradient: const LinearGradient(
                                   colors: [
                                     Color(0xFFC8556A),
                                     Color(0xFFE8A87C),
                                   ],
-                                ),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: const Color(0xFF1E1520),
-                                  width: 2,
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
                                 ),
                               ),
-                              child: const Icon(
-                                Icons.favorite_rounded,
-                                color: Colors.white,
-                                size: 11,
+                              child: imageUrl.isNotEmpty
+                                  ? ClipRRect(
+                                      borderRadius: BorderRadius.circular(14),
+                                      child: CachedNetworkImage(
+                                        imageUrl: imageUrl,
+                                        memCacheWidth: 400,
+                                        fit: BoxFit.cover,
+                                        placeholder: (_, __) => Center(
+                                          child: Icon(
+                                            Icons.person_rounded,
+                                            color: AppColors.muted,
+                                            size: 28,
+                                          ),
+                                        ),
+                                        errorWidget: (_, __, ___) => Center(
+                                          child: Icon(
+                                            Icons.person_rounded,
+                                            color: AppColors.muted,
+                                            size: 28,
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                  : Center(
+                                      child: Icon(
+                                        Icons.person_rounded,
+                                        color: AppColors.muted,
+                                        size: 28,
+                                      ),
+                                    ),
+                            ),
+                            // Match badge
+                            Positioned(
+                              bottom: -2,
+                              right: -2,
+                              child: Container(
+                                width: 22,
+                                height: 22,
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [
+                                      Color(0xFFC8556A),
+                                      Color(0xFFE8A87C),
+                                    ],
+                                  ),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: AppColors.surface,
+                                    width: 2,
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.favorite_rounded,
+                                  color: Colors.white,
+                                  size: 11,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                       const SizedBox(width: 14),
                       // Info
@@ -376,83 +429,27 @@ class _MatchesScreenState extends State<MatchesScreen>
                                   child: Text(
                                     name,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: 'Plus Jakarta Sans',
                                       fontSize: 15,
                                       fontWeight: FontWeight.w700,
-                                      color: Color(0xFFEEE0F0),
+                                      color: AppColors.text,
                                     ),
                                   ),
                                 ),
                                 if (isVerified) ...[
                                   const SizedBox(width: 4),
-                                  const Icon(
-                                    Icons.verified_rounded,
-                                    size: 14,
-                                    color: Color(0xFF4A9EFF),
+                                  const Tooltip(
+                                    message: 'Photo accepted',
+                                    child: Icon(
+                                      Icons.verified_rounded,
+                                      size: 14,
+                                      color: Color(0xFF4A9EFF),
+                                    ),
                                   ),
                                 ],
                               ],
                             ),
-                            const SizedBox(height: 3),
-                            Row(
-                              children: [
-                                if (age != null) ...[
-                                  Text(
-                                    '$age yrs',
-                                    style: const TextStyle(
-                                      fontFamily: 'Plus Jakarta Sans',
-                                      fontSize: 12,
-                                      color: Color(0xFF9A8A9E),
-                                    ),
-                                  ),
-                                  if (job.isNotEmpty)
-                                    const Text(
-                                      ' · ',
-                                      style: TextStyle(
-                                        color: Color(0xFF6B5870),
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                ],
-                                if (job.isNotEmpty)
-                                  Expanded(
-                                    child: Text(
-                                      job,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontFamily: 'Plus Jakarta Sans',
-                                        fontSize: 12,
-                                        color: Color(0xFF9A8A9E),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            if (place.isNotEmpty) ...[
-                              const SizedBox(height: 2),
-                              Row(
-                                children: [
-                                  const Icon(
-                                    Icons.location_on_rounded,
-                                    size: 11,
-                                    color: Color(0xFF6B5870),
-                                  ),
-                                  const SizedBox(width: 2),
-                                  Expanded(
-                                    child: Text(
-                                      place,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontFamily: 'Plus Jakarta Sans',
-                                        fontSize: 11,
-                                        color: Color(0xFF6B5870),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
                             const SizedBox(height: 6),
                             Row(
                               children: [
@@ -492,10 +489,10 @@ class _MatchesScreenState extends State<MatchesScreen>
                                   const SizedBox(width: 6),
                                   Text(
                                     matchedAt,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: 'Plus Jakarta Sans',
-                                      fontSize: 10,
-                                      color: Color(0xFF6B5870),
+                                      fontSize: 11,
+                                      color: AppColors.muted2,
                                     ),
                                   ),
                                 ],
@@ -510,56 +507,35 @@ class _MatchesScreenState extends State<MatchesScreen>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           // Chat button
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFFC8556A), Color(0xFFB03050)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                              borderRadius: BorderRadius.circular(12),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFFC8556A).withAlpha(77),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ],
-                            ),
-                            child: const Icon(
-                              Icons.chat_bubble_rounded,
-                              color: Colors.white,
-                              size: 18,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          // Report button
-                          GestureDetector(
-                            onTap: () {
-                              if (otherUserId.isNotEmpty) {
-                                ReportUserBottomSheet.show(
-                                  context,
-                                  reportedUserId: otherUserId,
-                                  reportedUserName: name,
-                                );
-                              }
-                            },
+                          Tooltip(
+                            message: 'Open chat',
                             child: Container(
                               width: 42,
-                              height: 32,
+                              height: 42,
                               decoration: BoxDecoration(
-                                color: const Color(0xFF2A1E2E),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: const Color(0xFF3A2A40),
+                                gradient: const LinearGradient(
+                                  colors: [
+                                    Color(0xFFC8556A),
+                                    Color(0xFFB03050),
+                                  ],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
                                 ),
+                                borderRadius: BorderRadius.circular(12),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(
+                                      0xFFC8556A,
+                                    ).withAlpha(77),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
                               ),
                               child: const Icon(
-                                Icons.flag_outlined,
-                                size: 14,
-                                color: Color(0xFF9A8A9E),
+                                Icons.chat_bubble_rounded,
+                                color: Colors.white,
+                                size: 18,
                               ),
                             ),
                           ),
@@ -584,6 +560,36 @@ class _MatchesScreenState extends State<MatchesScreen>
     );
   }
 
+  Widget _buildErrorState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.cloud_off_rounded, size: 40, color: AppColors.muted2),
+            const SizedBox(height: 16),
+            Text(
+              'Couldn\'t load your matches',
+              style: TextStyle(
+                fontFamily: 'Plus Jakarta Sans',
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textSoft,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextButton.icon(
+              onPressed: _loadMatches,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildEmptyState() {
     return Center(
       child: Padding(
@@ -595,34 +601,34 @@ class _MatchesScreenState extends State<MatchesScreen>
               width: 80,
               height: 80,
               decoration: BoxDecoration(
-                color: const Color(0xFF1E1520),
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: const Color(0x1AFFFFFF)),
+                border: Border.all(color: AppColors.line10),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.favorite_border_rounded,
                 size: 36,
-                color: Color(0xFF6B5870),
+                color: AppColors.muted2,
               ),
             ),
             const SizedBox(height: 20),
-            const Text(
+            Text(
               'No matches yet',
               style: TextStyle(
                 fontFamily: 'Plus Jakarta Sans',
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFFCCBDD0),
+                color: AppColors.textSoft,
               ),
             ),
             const SizedBox(height: 10),
-            const Text(
+            Text(
               'When you and another person both accept each other\'s interest, they\'ll appear here as a match.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'Plus Jakarta Sans',
                 fontSize: 13,
-                color: Color(0xFF6B5870),
+                color: AppColors.muted2,
                 height: 1.6,
               ),
             ),
@@ -630,23 +636,124 @@ class _MatchesScreenState extends State<MatchesScreen>
             GestureDetector(
               onTap: () => context.go(AppRoutes.browseProfilesScreen),
               child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFC8556A), Color(0xFFB03050)],
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
                 ),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Text(
-                'Browse Profiles',
-                style: TextStyle(
-                  fontFamily: 'Plus Jakarta Sans',
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFC8556A), Color(0xFFB03050)],
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Text(
+                  'Browse Profiles',
+                  style: TextStyle(
+                    fontFamily: 'Plus Jakarta Sans',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
                 ),
               ),
-              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MatchHeartOverlay extends StatefulWidget {
+  final VoidCallback onComplete;
+
+  const _MatchHeartOverlay({required this.onComplete});
+
+  @override
+  State<_MatchHeartOverlay> createState() => _MatchHeartOverlayState();
+}
+
+class _MatchHeartOverlayState extends State<_MatchHeartOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  static const _hearts = [
+    (x: 0.10, size: 72.0, delay: 0.00, color: Color(0xFFFF5470)),
+    (x: 0.27, size: 96.0, delay: 0.08, color: Color(0xFFFF7991)),
+    (x: 0.46, size: 66.0, delay: 0.02, color: Color(0xFFE43D62)),
+    (x: 0.65, size: 104.0, delay: 0.12, color: Color(0xFFFF5470)),
+    (x: 0.86, size: 78.0, delay: 0.04, color: Color(0xFFFF91A5)),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 3),
+    )..forward().whenComplete(widget.onComplete);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: LayoutBuilder(
+          builder: (context, constraints) => AnimatedBuilder(
+            animation: _controller,
+            builder: (context, _) => Stack(
+              clipBehavior: Clip.none,
+              children: [
+                for (final heart in _hearts)
+                  _buildHeart(
+                    heart,
+                    constraints.maxWidth,
+                    constraints.maxHeight,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeart(
+    ({double x, double size, double delay, Color color}) heart,
+    double width,
+    double height,
+  ) {
+    final start = heart.delay;
+    final animation = CurvedAnimation(
+      parent: _controller,
+      curve: Interval(start, 1, curve: Curves.easeOutCubic),
+    );
+    final progress = animation.value;
+    final opacity = progress < 0.16
+        ? progress / 0.16
+        : progress > 0.78
+        ? (1 - progress) / 0.22
+        : 1.0;
+    return Positioned(
+      left: width * heart.x - heart.size / 2,
+      top: height * (1.0 - progress * 1.28),
+      child: Opacity(
+        opacity: opacity.clamp(0.0, 1.0),
+        child: Icon(
+          Icons.favorite_rounded,
+          size: heart.size,
+          color: heart.color,
+          shadows: const [
+            Shadow(
+              color: Color(0xAA000000),
+              blurRadius: 16,
+              offset: Offset(0, 4),
             ),
           ],
         ),
@@ -662,9 +769,9 @@ class _SkeletonMatchCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E1520),
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0x1AFFFFFF)),
+        border: Border.all(color: AppColors.line10),
       ),
       child: Row(
         children: [
@@ -672,7 +779,7 @@ class _SkeletonMatchCard extends StatelessWidget {
             width: 64,
             height: 64,
             decoration: BoxDecoration(
-              color: const Color(0xFF2A2030),
+              color: AppColors.surfaceHigh,
               borderRadius: BorderRadius.circular(14),
             ),
           ),
@@ -685,7 +792,7 @@ class _SkeletonMatchCard extends StatelessWidget {
                   height: 14,
                   width: 120,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2A2030),
+                    color: AppColors.surfaceHigh,
                     borderRadius: BorderRadius.circular(7),
                   ),
                 ),
@@ -694,7 +801,7 @@ class _SkeletonMatchCard extends StatelessWidget {
                   height: 11,
                   width: 80,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2A2030),
+                    color: AppColors.surfaceHigh,
                     borderRadius: BorderRadius.circular(6),
                   ),
                 ),
@@ -703,7 +810,7 @@ class _SkeletonMatchCard extends StatelessWidget {
                   height: 20,
                   width: 70,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2A2030),
+                    color: AppColors.surfaceHigh,
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
@@ -714,7 +821,7 @@ class _SkeletonMatchCard extends StatelessWidget {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: const Color(0xFF2A2030),
+              color: AppColors.surfaceHigh,
               borderRadius: BorderRadius.circular(12),
             ),
           ),

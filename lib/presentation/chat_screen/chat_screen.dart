@@ -1,12 +1,13 @@
-import 'dart:ui';
-
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/app_localizations.dart';
 import '../../services/supabase_service.dart';
+import '../../widgets/paid_messaging_alert.dart';
 import './chat_conversation_screen.dart';
+import '../browse_profiles_screen/browse_profiles_screen.dart';
+import '../browse_profiles_screen/profile_details_screen.dart';
+import 'package:adithyamatrimony/theme/app_colors.dart';
 
 class ChatConversation {
   final String id;
@@ -31,8 +32,7 @@ class ChatConversation {
 }
 
 class ChatScreen extends StatefulWidget {
-  final bool isPremium;
-  const ChatScreen({super.key, this.isPremium = false});
+  const ChatScreen({super.key});
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -44,65 +44,32 @@ class _ChatScreenState extends State<ChatScreen> {
 
   List<ChatConversation> _conversations = [];
   bool _isLoading = true;
+  bool _isLoadingRequests = true;
   bool _showSearchBar = false;
+  String _selectedInbox = 'chats';
+  List<Map<String, dynamic>> _receivedRequests = [];
+  List<Map<String, dynamic>> _sentRequests = [];
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   dynamic _conversationSubscription;
-
-  // Fallback preview conversations for non-premium blurred preview
-  final List<ChatConversation> _previewConversations = const [
-    ChatConversation(
-      id: 'p1',
-      name: 'Priya S.',
-      avatarUrl:
-          'https://images.pexels.com/photos/1239291/pexels-photo-1239291.jpeg?auto=compress&cs=tinysrgb&w=400',
-      lastMessage: 'Hi! I saw your profile and would love to connect 😊',
-      time: '2m ago',
-      unreadCount: 2,
-      isOnline: true,
-      otherUserId: '',
-    ),
-    ChatConversation(
-      id: 'p2',
-      name: 'Ananya R.',
-      avatarUrl:
-          'https://images.pexels.com/photos/774909/pexels-photo-774909.jpeg?auto=compress&cs=tinysrgb&w=400',
-      lastMessage: 'That sounds wonderful! Tell me more about yourself.',
-      time: '1h ago',
-      unreadCount: 0,
-      isOnline: false,
-      otherUserId: '',
-    ),
-    ChatConversation(
-      id: 'p3',
-      name: 'Kavitha M.',
-      avatarUrl:
-          'https://images.pexels.com/photos/1181686/pexels-photo-1181686.jpeg?auto=compress&cs=tinysrgb&w=400',
-      lastMessage: 'Looking forward to our conversation!',
-      time: '3h ago',
-      unreadCount: 1,
-      isOnline: true,
-      otherUserId: '',
-    ),
-  ];
+  dynamic _requestSubscription;
 
   @override
   void initState() {
     super.initState();
     _localizations.addListener(_onLanguageChanged);
-    if (widget.isPremium) {
-      _loadConversations();
-      _subscribeToConversations();
-    } else {
-      _isLoading = false;
-    }
+    _loadConversations();
+    _loadChatRequests();
+    _subscribeToConversations();
+    _subscribeToRequests();
   }
 
   @override
   void dispose() {
     _localizations.removeListener(_onLanguageChanged);
     _conversationSubscription?.unsubscribe();
+    _requestSubscription?.unsubscribe();
     _searchController.dispose();
     _searchFocusNode.dispose();
     super.dispose();
@@ -138,10 +105,31 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  Future<void> _loadChatRequests() async {
+    final results = await Future.wait([
+      _supabase.fetchChatRequests(received: true),
+      _supabase.fetchChatRequests(received: false),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _receivedRequests = results[0];
+      _sentRequests = results[1];
+      _isLoadingRequests = false;
+    });
+  }
+
   void _subscribeToConversations() {
     _conversationSubscription = _supabase.subscribeToConversations(
       onUpdate: () {
         if (mounted) _loadConversations();
+      },
+    );
+  }
+
+  void _subscribeToRequests() {
+    _requestSubscription = _supabase.subscribeToChatRequests(
+      onUpdate: () {
+        if (mounted) _loadChatRequests();
       },
     );
   }
@@ -185,10 +173,82 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  Future<void> _requestChat(MatrimonyProfile profile) async {
+    final status = await _supabase.requestChat(profile.id);
+    if (!mounted) return;
+    if (status == 'not_paid') {
+      await showPaidMessagingAlert(context);
+      return;
+    }
+    if (status == 'pending') {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Message request sent.')));
+      await _loadChatRequests();
+      return;
+    }
+    if (status == 'accepted') {
+      final conversationId = await _supabase.getOrCreateConversation(
+        profile.id,
+      );
+      if (!mounted || conversationId == null) return;
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ChatConversationScreen(
+            conversationId: conversationId,
+            name: profile.displayName,
+            avatarUrl: profile.imageUrl,
+            isOnline: profile.isOnline,
+            otherUserId: profile.id,
+          ),
+        ),
+      );
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Unable to send a message request.')),
+    );
+  }
+
+  void _openRequestProfile(Map<String, dynamic> request) {
+    final userId = request['other_user_id'] as String? ?? '';
+    final details = request['profile'] as Map<String, dynamic>? ?? {};
+    final profile = MatrimonyProfile.fromMap({...details, 'user_id': userId});
+    if (profile.id.isEmpty) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ProfileDetailsScreen(
+          profile: profile,
+          hasInterest: false,
+          onMessage: () => _requestChat(profile),
+          onInterest: () async {},
+        ),
+      ),
+    );
+  }
+
+  Future<void> _respondToRequest(
+    Map<String, dynamic> request, {
+    required bool accept,
+  }) async {
+    final success = await _supabase.respondToChatRequest(
+      request['id'] as String,
+      accept: accept,
+    );
+    if (!mounted) return;
+    if (!success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to update this message request.')),
+      );
+      return;
+    }
+    await Future.wait([_loadChatRequests(), if (accept) _loadConversations()]);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF120D16),
+      backgroundColor: AppColors.bg,
       body: Stack(
         children: [
           _buildBackground(),
@@ -196,10 +256,13 @@ class _ChatScreenState extends State<ChatScreen> {
             child: Column(
               children: [
                 _buildHeader(),
+                _buildInboxTabs(),
                 Expanded(
-                  child: widget.isPremium
-                      ? _buildConversationsList()
-                      : _buildPremiumGate(context),
+                  child: switch (_selectedInbox) {
+                    'received' => _buildRequestList(received: true),
+                    'sent' => _buildRequestList(received: false),
+                    _ => _buildConversationsList(),
+                  },
                 ),
               ],
             ),
@@ -209,14 +272,194 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  Widget _buildInboxTabs() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: SizedBox(
+        width: double.infinity,
+        child: SegmentedButton<String>(
+          segments: [
+            const ButtonSegment(
+              value: 'chats',
+              icon: Icon(Icons.chat_bubble_outline_rounded, size: 16),
+              label: Text('Chats'),
+            ),
+            ButtonSegment(
+              value: 'received',
+              icon: const Icon(Icons.inbox_rounded, size: 16),
+              label: Text(
+                _receivedRequests
+                        .where((request) => request['status'] == 'pending')
+                        .isEmpty
+                    ? 'Received'
+                    : 'Received (${_receivedRequests.where((request) => request['status'] == 'pending').length})',
+              ),
+            ),
+            const ButtonSegment(
+              value: 'sent',
+              icon: Icon(Icons.schedule_rounded, size: 16),
+              label: Text('Sent'),
+            ),
+          ],
+          selected: {_selectedInbox},
+          showSelectedIcon: false,
+          onSelectionChanged: (selection) {
+            setState(() => _selectedInbox = selection.first);
+            if (selection.first == 'received' || selection.first == 'sent') {
+              _loadChatRequests();
+            }
+          },
+          style: ButtonStyle(
+            foregroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? Colors.white
+                  : AppColors.textSoft,
+            ),
+            backgroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? const Color(0xFFC8556A)
+                  : AppColors.surface,
+            ),
+            side: WidgetStateProperty.all(BorderSide(color: AppColors.border)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRequestList({required bool received}) {
+    if (_isLoadingRequests) {
+      return const Center(
+        child: CircularProgressIndicator(color: Color(0xFFC8556A)),
+      );
+    }
+    final requests = received ? _receivedRequests : _sentRequests;
+    final visible = received
+        ? requests.where((request) => request['status'] == 'pending').toList()
+        : requests.where((request) => request['status'] != 'accepted').toList();
+    if (visible.isEmpty) {
+      return Center(
+        child: Text(
+          received
+              ? 'No message requests received'
+              : 'No pending or declined requests',
+          style: TextStyle(color: AppColors.muted),
+        ),
+      );
+    }
+    return RefreshIndicator(
+      color: const Color(0xFFC8556A),
+      backgroundColor: AppColors.surface,
+      onRefresh: () async {
+        await _loadChatRequests();
+        if (received) await _loadConversations();
+      },
+      child: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+        itemCount: visible.length,
+        itemBuilder: (context, index) {
+          final request = visible[index];
+          final profile = request['profile'] as Map<String, dynamic>? ?? {};
+          final firstName = (profile['first_name'] ?? 'Member').toString();
+          final lastName = (profile['last_name'] ?? '').toString();
+          final name = [
+            firstName,
+            lastName,
+          ].where((part) => part.trim().isNotEmpty).join(' ');
+          final imageUrl = (profile['image_url'] ?? '').toString();
+          final pending = request['status'] == 'pending';
+          return Card(
+            color: AppColors.surface,
+            margin: const EdgeInsets.only(bottom: 12),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                children: [
+                  InkWell(
+                    onTap: () => _openRequestProfile(request),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 28,
+                          foregroundImage: imageUrl.isEmpty
+                              ? null
+                              : CachedNetworkImageProvider(imageUrl),
+                          child: imageUrl.isEmpty
+                              ? const Icon(Icons.person_outline_rounded)
+                              : null,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                name.isEmpty ? 'Member' : name,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.text,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                received
+                                    ? 'Message request · Tap to view profile'
+                                    : pending
+                                    ? 'Awaiting response'
+                                    : 'Message request declined',
+                                style: TextStyle(color: AppColors.muted),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right_rounded),
+                      ],
+                    ),
+                  ),
+                  if (received && pending) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () =>
+                                _respondToRequest(request, accept: false),
+                            child: const Text('Decline'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: () =>
+                                _respondToRequest(request, accept: true),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFFC8556A),
+                            ),
+                            child: const Text('Accept'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildBackground() {
     return Positioned.fill(
       child: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: RadialGradient(
             center: Alignment(-0.6, -0.8),
             radius: 1.2,
-            colors: [Color(0xFF2A0D1A), Color(0xFF120D16)],
+            colors: AppColors.isLight
+                ? [const Color(0xFFFFF1F4), AppColors.bg]
+                : [const Color(0xFF2A0D1A), AppColors.bg],
           ),
         ),
       ),
@@ -230,51 +473,22 @@ class _ChatScreenState extends State<ChatScreen> {
         children: [
           Text(
             _localizations.get('chat_title'),
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Plus Jakarta Sans',
               fontSize: 24,
               fontWeight: FontWeight.w700,
-              color: Color(0xFFEEE0F0),
+              color: AppColors.text,
             ),
           ),
           const Spacer(),
-          if (widget.isPremium)
-            IconButton(
-              onPressed: _toggleSearch,
-              icon: Icon(
-                _showSearchBar ? Icons.search_off_rounded : Icons.search_rounded,
-                color: const Color(0xFFEEE0F0),
-                size: 22,
-              ),
+          IconButton(
+            onPressed: _toggleSearch,
+            icon: Icon(
+              _showSearchBar ? Icons.search_off_rounded : Icons.search_rounded,
+              color: AppColors.text,
+              size: 22,
             ),
-          if (widget.isPremium)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0D3D22),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.verified_rounded,
-                    size: 12,
-                    color: Color(0xFF4ADE80),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    _localizations.get('premium_badge'),
-                    style: const TextStyle(
-                      fontFamily: 'Plus Jakarta Sans',
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF4ADE80),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          ),
         ],
       ),
     );
@@ -294,29 +508,29 @@ class _ChatScreenState extends State<ChatScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.chat_bubble_outline_rounded,
               size: 56,
-              color: Color(0xFF3A2E40),
+              color: AppColors.border,
             ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'No conversations yet',
               style: TextStyle(
                 fontFamily: 'Plus Jakarta Sans',
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFFEEE0F0),
+                color: AppColors.text,
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Start chatting with your matches\nfrom the Browse screen',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'Plus Jakarta Sans',
                 fontSize: 13,
-                color: Color(0xFF6B5870),
+                color: AppColors.muted2,
                 height: 1.5,
               ),
             ),
@@ -332,25 +546,25 @@ class _ChatScreenState extends State<ChatScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Container(
               decoration: BoxDecoration(
-                color: const Color(0xFF1E1520),
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0x33FFFFFF), width: 1),
+                border: Border.all(color: AppColors.line20, width: 1),
               ),
               child: TextField(
                 controller: _searchController,
                 focusNode: _searchFocusNode,
                 onChanged: (value) => setState(() => _searchQuery = value),
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Plus Jakarta Sans',
                   fontSize: 14,
-                  color: Color(0xFFEEE0F0),
+                  color: AppColors.text,
                 ),
                 decoration: InputDecoration(
                   hintText: 'Search chats by name or message',
-                  hintStyle: const TextStyle(
+                  hintStyle: TextStyle(
                     fontFamily: 'Plus Jakarta Sans',
                     fontSize: 13,
-                    color: Color(0xFF9A8A9E),
+                    color: AppColors.muted,
                   ),
                   prefixIcon: const Icon(
                     Icons.search_rounded,
@@ -362,9 +576,9 @@ class _ChatScreenState extends State<ChatScreen> {
                             _searchController.clear();
                             setState(() => _searchQuery = '');
                           },
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.close_rounded,
-                            color: Color(0xFF9A8A9E),
+                            color: AppColors.muted,
                           ),
                         )
                       : null,
@@ -380,26 +594,26 @@ class _ChatScreenState extends State<ChatScreen> {
         Expanded(
           child: RefreshIndicator(
             color: const Color(0xFFC8556A),
-            backgroundColor: const Color(0xFF1E1520),
+            backgroundColor: AppColors.surface,
             onRefresh: _loadConversations,
             child: filtered.isEmpty
                 ? Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.search_off_rounded,
                           size: 52,
-                          color: Color(0xFF3A2E40),
+                          color: AppColors.border,
                         ),
                         const SizedBox(height: 12),
-                        const Text(
+                        Text(
                           'No chats match your search',
                           style: TextStyle(
                             fontFamily: 'Plus Jakarta Sans',
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFFEEE0F0),
+                            color: AppColors.text,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -427,6 +641,23 @@ class _ChatScreenState extends State<ChatScreen> {
                       final conv = filtered[index];
                       return _ConversationTile(
                         conversation: conv,
+                        onAvatarTap: () => openChatMemberProfile(
+                          context,
+                          conv.otherUserId,
+                          onMessage: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => ChatConversationScreen(
+                                  conversationId: conv.id,
+                                  name: conv.name,
+                                  avatarUrl: conv.avatarUrl,
+                                  isOnline: conv.isOnline,
+                                  otherUserId: conv.otherUserId,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                         onTap: () {
                           Navigator.of(context)
                               .push(
@@ -450,180 +681,18 @@ class _ChatScreenState extends State<ChatScreen> {
       ],
     );
   }
-
-  Widget _buildPremiumGate(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
-      child: Column(
-        children: [
-          _buildBlurredPreview(),
-          const SizedBox(height: 24),
-          _buildUnlockCard(context),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBlurredPreview() {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: Stack(
-        children: [
-          Column(
-            children: _previewConversations.map((conv) {
-              return Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                decoration: const BoxDecoration(
-                  color: Color(0xFF1E1520),
-                  border: Border(
-                    bottom: BorderSide(color: Color(0x1AFFFFFF), width: 1),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Color(0xFF2A1E2E),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            height: 12,
-                            width: 100,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF3A2E40),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Container(
-                            height: 10,
-                            width: 180,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF2A1E2E),
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }).toList(),
-          ),
-          Positioned.fill(
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 6.0, sigmaY: 6.0),
-              child: Container(color: const Color(0xFF120D16).withAlpha(120)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildUnlockCard(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1E1520).withAlpha(191),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0x33FFFFFF), width: 1),
-          ),
-          child: Column(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Color(0xFFC8556A), Color(0xFFE8A87C)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.lock_open_rounded,
-                  color: Colors.white,
-                  size: 32,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                _localizations.get('unlock_chat'),
-                style: const TextStyle(
-                  fontFamily: 'Plus Jakarta Sans',
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFFEEE0F0),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _localizations.get('chat_premium_desc'),
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontFamily: 'Plus Jakarta Sans',
-                  fontSize: 13,
-                  color: Color(0xFF9A8A9E),
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => launchUrl(
-                    Uri.parse('https://www.alliancematrimony.online/features.html'),
-                    mode: LaunchMode.externalApplication,
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFC8556A),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: const Text(
-                    'View Details',
-                    style: TextStyle(
-                      fontFamily: 'Plus Jakarta Sans',
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _ConversationTile extends StatelessWidget {
   final ChatConversation conversation;
   final VoidCallback onTap;
+  final VoidCallback onAvatarTap;
 
-  const _ConversationTile({required this.conversation, required this.onTap});
+  const _ConversationTile({
+    required this.conversation,
+    required this.onTap,
+    required this.onAvatarTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -634,67 +703,68 @@ class _ConversationTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
           color: conversation.unreadCount > 0
-              ? const Color(0xFF1E1520)
+              ? AppColors.surface
               : Colors.transparent,
           borderRadius: BorderRadius.circular(16),
           border: conversation.unreadCount > 0
-              ? Border.all(color: const Color(0x1AFFFFFF), width: 1)
+              ? Border.all(color: AppColors.line10, width: 1)
               : null,
         ),
         child: Row(
           children: [
-            Stack(
-              children: [
-                ClipOval(
-                  child: conversation.avatarUrl.isNotEmpty
-                      ? CachedNetworkImage(
-                          imageUrl: conversation.avatarUrl,
-                          width: 52,
-                          height: 52,
-                          fit: BoxFit.cover,
-                          placeholder: (_, __) => Container(
+            GestureDetector(
+              onTap: onAvatarTap,
+              child: Stack(
+                children: [
+                  ClipOval(
+                    child: conversation.avatarUrl.isNotEmpty
+                        ? CachedNetworkImage(
+                            imageUrl: conversation.avatarUrl,
+                            memCacheWidth: 160,
                             width: 52,
                             height: 52,
-                            color: const Color(0xFF2A1E2E),
-                          ),
-                          errorWidget: (_, __, ___) => Container(
+                            fit: BoxFit.cover,
+                            placeholder: (_, __) => Container(
+                              width: 52,
+                              height: 52,
+                              color: AppColors.surfaceHigh,
+                            ),
+                            errorWidget: (_, __, ___) => Container(
+                              width: 52,
+                              height: 52,
+                              color: AppColors.surfaceHigh,
+                              child: Icon(
+                                Icons.person_rounded,
+                                color: AppColors.muted2,
+                              ),
+                            ),
+                          )
+                        : Container(
                             width: 52,
                             height: 52,
-                            color: const Color(0xFF2A1E2E),
-                            child: const Icon(
+                            color: AppColors.surfaceHigh,
+                            child: Icon(
                               Icons.person_rounded,
-                              color: Color(0xFF6B5870),
+                              color: AppColors.muted2,
                             ),
                           ),
-                        )
-                      : Container(
-                          width: 52,
-                          height: 52,
-                          color: const Color(0xFF2A1E2E),
-                          child: const Icon(
-                            Icons.person_rounded,
-                            color: Color(0xFF6B5870),
-                          ),
-                        ),
-                ),
-                if (conversation.isOnline)
-                  Positioned(
-                    bottom: 2,
-                    right: 2,
-                    child: Container(
-                      width: 12,
-                      height: 12,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF4ADE80),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: const Color(0xFF120D16),
-                          width: 2,
+                  ),
+                  if (conversation.isOnline)
+                    Positioned(
+                      bottom: 2,
+                      right: 2,
+                      child: Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF4ADE80),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: AppColors.bg, width: 2),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -712,7 +782,7 @@ class _ConversationTile extends StatelessWidget {
                             fontWeight: conversation.unreadCount > 0
                                 ? FontWeight.w700
                                 : FontWeight.w600,
-                            color: const Color(0xFFEEE0F0),
+                            color: AppColors.text,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -725,7 +795,7 @@ class _ConversationTile extends StatelessWidget {
                           fontSize: 11,
                           color: conversation.unreadCount > 0
                               ? const Color(0xFFC8556A)
-                              : const Color(0xFF6B5870),
+                              : AppColors.muted2,
                         ),
                       ),
                     ],
@@ -742,8 +812,8 @@ class _ConversationTile extends StatelessWidget {
                             fontFamily: 'Plus Jakarta Sans',
                             fontSize: 12,
                             color: conversation.unreadCount > 0
-                                ? const Color(0xFFCCBDD0)
-                                : const Color(0xFF6B5870),
+                                ? AppColors.textSoft
+                                : AppColors.muted2,
                             fontWeight: conversation.unreadCount > 0
                                 ? FontWeight.w500
                                 : FontWeight.w400,

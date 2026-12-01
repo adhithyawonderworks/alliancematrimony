@@ -1,26 +1,26 @@
 import 'package:flutter/material.dart';
-
 import '../../../services/security_service.dart';
 import '../../../services/supabase_service.dart';
+import 'package:adithyamatrimony/theme/app_colors.dart';
 
-const _kBg = Color(0xFF1E1520);
+Color get _kBg => AppColors.surface;
 const _kAccent = Color(0xFFC8556A);
-const _kText = Color(0xFFEEE0F0);
-const _kMuted = Color(0xFF9A8A9E);
+Color get _kText => AppColors.text;
+Color get _kMuted => AppColors.muted;
 
 InputDecoration _pinDecoration(String hint) => InputDecoration(
   counterText: '',
   hintText: hint,
-  hintStyle: const TextStyle(color: _kMuted),
+  hintStyle: TextStyle(color: _kMuted),
   filled: true,
-  fillColor: const Color(0xFF2A1E2E),
+  fillColor: AppColors.surfaceHigh,
   border: OutlineInputBorder(
     borderRadius: BorderRadius.circular(12),
     borderSide: BorderSide.none,
   ),
 );
 
-TextStyle get _pinStyle => const TextStyle(
+TextStyle get _pinStyle => TextStyle(
   fontFamily: 'Plus Jakarta Sans',
   fontSize: 20,
   letterSpacing: 8,
@@ -35,6 +35,7 @@ Future<void> showSecuritySettingsSheet(BuildContext context) async {
   final biometricAvailable = await SecurityService.instance
       .canCheckBiometrics();
   var biometricEnabled = await SecurityService.instance.isBiometricEnabled();
+  var passcodeEnabled = await SecurityService.instance.isPasscodeEnabled();
   if (!context.mounted) return;
 
   await showModalBottomSheet(
@@ -58,7 +59,7 @@ Future<void> showSecuritySettingsSheet(BuildContext context) async {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Security Settings',
                   style: TextStyle(
                     fontFamily: 'Plus Jakarta Sans',
@@ -72,7 +73,7 @@ Future<void> showSecuritySettingsSheet(BuildContext context) async {
                   hasPasscode
                       ? 'Your 4-digit passcode protects High Security options.'
                       : 'Set a 4-digit passcode to protect High Security options such as account deletion.',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Plus Jakarta Sans',
                     fontSize: 12,
                     color: _kMuted,
@@ -84,8 +85,11 @@ Future<void> showSecuritySettingsSheet(BuildContext context) async {
                   child: OutlinedButton.icon(
                     onPressed: () async {
                       final changed = await _promptSetPasscode(context);
-                      if (changed) {
-                        setSheetState(() => hasPasscode = true);
+                      if (changed && context.mounted && sheetContext.mounted) {
+                        setSheetState(() {
+                          hasPasscode = true;
+                          passcodeEnabled = true;
+                        });
                       }
                     },
                     icon: const Icon(Icons.pin_outlined, color: _kAccent),
@@ -103,36 +107,87 @@ Future<void> showSecuritySettingsSheet(BuildContext context) async {
                   ),
                 ),
                 const SizedBox(height: 12),
+                if (hasPasscode)
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    value: passcodeEnabled,
+                    activeColor: _kAccent,
+                    onChanged: (value) async {
+                      if (!value) {
+                        final verified = await _promptVerifyPasscode(context);
+                        if (!verified ||
+                            !context.mounted ||
+                            !sheetContext.mounted) {
+                          return;
+                        }
+                      }
+                      await SecurityService.instance.setPasscodeEnabled(value);
+                      if (!context.mounted || !sheetContext.mounted) return;
+                      setSheetState(() => passcodeEnabled = value);
+                    },
+                    title: Text(
+                      'Use passcode',
+                      style: TextStyle(
+                        fontFamily: 'Plus Jakarta Sans',
+                        color: _kText,
+                      ),
+                    ),
+                    subtitle: Text(
+                      'Ask for the passcode when the phone is locked and unlocked',
+                      style: TextStyle(
+                        fontFamily: 'Plus Jakarta Sans',
+                        color: _kMuted,
+                      ),
+                    ),
+                  ),
                 if (biometricAvailable)
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
                     value: biometricEnabled,
                     activeColor: _kAccent,
                     onChanged: (value) async {
-                      if (value && !(await SecurityService.instance.hasPasscode())) {
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Set a passcode first, then enable fingerprint login.',
+                      if (value) {
+                        if (!(await SecurityService.instance.hasPasscode())) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Set a passcode first, then enable fingerprint login.',
+                              ),
                             ),
-                          ),
-                        );
-                        return;
+                          );
+                          return;
+                        }
+                        // Require passcode confirmation before turning on
+                        // fingerprint login.
+                        if (!context.mounted || !sheetContext.mounted) return;
+                        final verified = await _promptVerifyPasscode(context);
+                        if (!verified ||
+                            !context.mounted ||
+                            !sheetContext.mounted) {
+                          return;
+                        }
                       }
                       await SecurityService.instance.setBiometricEnabled(value);
                       await SupabaseService.instance.updateSecuritySettings(
                         biometricEnabled: value,
                       );
+                      if (!context.mounted || !sheetContext.mounted) return;
                       setSheetState(() => biometricEnabled = value);
                     },
-                    title: const Text(
-                      'Fingerprint login',
-                      style: TextStyle(fontFamily: 'Plus Jakarta Sans', color: _kText),
+                    title: Text(
+                      'Use fingerprint',
+                      style: TextStyle(
+                        fontFamily: 'Plus Jakarta Sans',
+                        color: _kText,
+                      ),
                     ),
-                    subtitle: const Text(
+                    subtitle: Text(
                       'Use your fingerprint instead of the passcode',
-                      style: TextStyle(fontFamily: 'Plus Jakarta Sans', color: _kMuted),
+                      style: TextStyle(
+                        fontFamily: 'Plus Jakarta Sans',
+                        color: _kMuted,
+                      ),
                     ),
                   ),
                 const SizedBox(height: 8),
@@ -169,12 +224,12 @@ Future<void> showSecuritySettingsSheet(BuildContext context) async {
 Future<bool> _promptSetPasscode(BuildContext context) async {
   final passcodeController = TextEditingController();
   final confirmController = TextEditingController();
-  final result = await showDialog<bool>(
+  final route = DialogRoute<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
       backgroundColor: _kBg,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Text('Set passcode', style: TextStyle(color: _kText)),
+      title: Text('Set passcode', style: TextStyle(color: _kText)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -202,7 +257,7 @@ Future<bool> _promptSetPasscode(BuildContext context) async {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext, false),
-          child: const Text('Cancel', style: TextStyle(color: _kMuted)),
+          child: Text('Cancel', style: TextStyle(color: _kMuted)),
         ),
         TextButton(
           onPressed: () async {
@@ -220,6 +275,7 @@ Future<bool> _promptSetPasscode(BuildContext context) async {
               return;
             }
             final hash = await SecurityService.instance.setPasscode(code);
+            await SecurityService.instance.setPasscodeEnabled(true);
             await SupabaseService.instance.updateSecuritySettings(
               passcodeHash: hash,
             );
@@ -230,14 +286,105 @@ Future<bool> _promptSetPasscode(BuildContext context) async {
       ],
     ),
   );
+  final result = await Navigator.of(context, rootNavigator: true).push(route);
+  await route.completed;
   passcodeController.dispose();
   confirmController.dispose();
   if (result == true && context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Passcode saved.')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Passcode saved.')));
   }
   return result ?? false;
+}
+
+/// Confirms the user knows their existing passcode before enabling a
+/// sensitive setting (e.g. fingerprint login).
+Future<bool> _promptVerifyPasscode(
+  BuildContext context, {
+  bool canCancel = true,
+}) async {
+  final passcodeController = TextEditingController();
+  final result = await showDialog<bool>(
+    context: context,
+    barrierDismissible: canCancel,
+    builder: (dialogContext) => PopScope(
+      canPop: canCancel,
+      child: AlertDialog(
+        backgroundColor: _kBg,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          canCancel ? 'Confirm passcode' : 'Unlock Alliance Matrimony',
+          style: TextStyle(color: _kText),
+        ),
+        content: TextField(
+          controller: passcodeController,
+          keyboardType: TextInputType.number,
+          obscureText: true,
+          maxLength: 4,
+          autofocus: true,
+          style: _pinStyle,
+          textAlign: TextAlign.center,
+          decoration: _pinDecoration('4-digit passcode'),
+          onChanged: (value) async {
+            if (value.length != 4) return;
+            final valid = await SecurityService.instance.verifyPasscode(value);
+            if (!dialogContext.mounted) return;
+            if (valid) {
+              Navigator.pop(dialogContext, true);
+            } else {
+              passcodeController.clear();
+              ScaffoldMessenger.of(dialogContext).showSnackBar(
+                const SnackBar(content: Text('Incorrect passcode.')),
+              );
+            }
+          },
+        ),
+        actions: [
+          if (canCancel)
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text('Cancel', style: TextStyle(color: _kMuted)),
+            ),
+          TextButton(
+            onPressed: () async {
+              final valid = await SecurityService.instance.verifyPasscode(
+                passcodeController.text.trim(),
+              );
+              if (!dialogContext.mounted) return;
+              if (!valid) {
+                ScaffoldMessenger.of(dialogContext).showSnackBar(
+                  const SnackBar(content: Text('Incorrect passcode.')),
+                );
+                return;
+              }
+              Navigator.pop(dialogContext, true);
+            },
+            child: const Text('Unlock', style: TextStyle(color: _kAccent)),
+          ),
+        ],
+      ),
+    ),
+  );
+  passcodeController.dispose();
+  return result ?? false;
+}
+
+/// Requires the saved passcode before entering the signed-in app.
+/// This deliberately does not sign out the user's persisted session.
+Future<bool> requestStartupPasscode(BuildContext context) async {
+  if (!await SecurityService.instance.hasPasscode()) return true;
+  final passcodeOn = await SecurityService.instance.isPasscodeEnabled();
+  final biometricOn = await SecurityService.instance.isBiometricEnabled();
+  if (!passcodeOn && !biometricOn) return true;
+  if (biometricOn &&
+      await SecurityService.instance.authenticateWithBiometrics(
+        reason: 'Authenticate to unlock Alliance Matrimony',
+      )) {
+    return true;
+  }
+  if (!context.mounted) return false;
+  return _promptVerifyPasscode(context, canCancel: false);
 }
 
 /// Gates access to High Security options: tries fingerprint first (if
@@ -260,12 +407,12 @@ Future<bool> requestHighSecurityUnlock(BuildContext context) async {
 
   if (!context.mounted) return false;
   final passcodeController = TextEditingController();
-  final result = await showDialog<bool>(
+  final route = DialogRoute<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
       backgroundColor: _kBg,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Text('Enter passcode', style: TextStyle(color: _kText)),
+      title: Text('Enter passcode', style: TextStyle(color: _kText)),
       content: TextField(
         controller: passcodeController,
         keyboardType: TextInputType.number,
@@ -275,11 +422,31 @@ Future<bool> requestHighSecurityUnlock(BuildContext context) async {
         style: _pinStyle,
         textAlign: TextAlign.center,
         decoration: _pinDecoration('4-digit passcode'),
+        onChanged: (value) async {
+          if (value.length != 4) return;
+          final valid = await SecurityService.instance.verifyPasscode(value);
+          if (!dialogContext.mounted) return;
+          if (valid) {
+            Navigator.pop(dialogContext, true);
+          } else {
+            passcodeController.clear();
+            ScaffoldMessenger.of(dialogContext).showSnackBar(
+              const SnackBar(content: Text('Incorrect passcode.')),
+            );
+          }
+        },
       ),
       actions: [
         TextButton(
+          onPressed: () async {
+            Navigator.pop(dialogContext, false);
+            await _handleForgotPasscode(context);
+          },
+          child: Text('Forgot passcode?', style: TextStyle(color: _kMuted)),
+        ),
+        TextButton(
           onPressed: () => Navigator.pop(dialogContext, false),
-          child: const Text('Cancel', style: TextStyle(color: _kMuted)),
+          child: Text('Cancel', style: TextStyle(color: _kMuted)),
         ),
         TextButton(
           onPressed: () async {
@@ -300,6 +467,30 @@ Future<bool> requestHighSecurityUnlock(BuildContext context) async {
       ],
     ),
   );
+  final result = await Navigator.of(context, rootNavigator: true).push(route);
+  await route.completed;
   passcodeController.dispose();
   return result ?? false;
+}
+
+Future<void> _handleForgotPasscode(BuildContext context) async {
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Reset your passcode'),
+      content: const Text(
+        'Clearing app data removes local data and signs you out.\n\n'
+        '1. Open your phone Settings > Apps > Alliance Matrimony > Storage.\n'
+        '2. Tap Clear data.\n'
+        '3. Open Alliance Matrimony and log in.\n'
+        '4. Go to My Profile > Settings and set a new passcode.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Got it'),
+        ),
+      ],
+    ),
+  );
 }

@@ -2,7 +2,9 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/premium_purchase_config.dart';
 import '../../../routes/app_routes.dart';
+import 'package:adithyamatrimony/theme/app_colors.dart';
 
 class PaymentStatusWidget extends StatelessWidget {
   final bool isPaid;
@@ -16,6 +18,12 @@ class PaymentStatusWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paidSurface = AppColors.isLight
+        ? const Color(0xFFE8F5EC)
+        : const Color(0xFF0D3D22);
+    final paidForeground = AppColors.isLight
+        ? const Color(0xFF23623B)
+        : const Color(0xFF4ADE80);
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: BackdropFilter(
@@ -24,10 +32,7 @@ class PaymentStatusWidget extends StatelessWidget {
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: isPaid
-                  ? [
-                      const Color(0xFF0D3D22).withAlpha(204),
-                      const Color(0xFF0D2A18).withAlpha(153),
-                    ]
+                  ? [paidSurface.withAlpha(204), paidSurface.withAlpha(153)]
                   : [
                       const Color(0xFFC8556A).withAlpha(31),
                       const Color(0xFFE8A87C).withAlpha(20),
@@ -64,7 +69,7 @@ class PaymentStatusWidget extends StatelessWidget {
                             : Icons.lock_outline_rounded,
                         size: 20,
                         color: isPaid
-                            ? const Color(0xFF4ADE80)
+                            ? paidForeground
                             : const Color(0xFFE8A87C),
                       ),
                     ),
@@ -81,20 +86,20 @@ class PaymentStatusWidget extends StatelessWidget {
                               fontFamily: 'Plus Jakarta Sans',
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
-                              color: isPaid
-                                  ? const Color(0xFF4ADE80)
-                                  : const Color(0xFFEEE0F0),
+                              color: isPaid ? paidForeground : AppColors.text,
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             isPaid
-                                ? 'View all photos & chat unlocked • Valid for 2 years'
-                                : 'View our plans to unlock all photos & chat',
-                            style: const TextStyle(
+                                ? 'View all photos & chat unlocked • Valid for 5 years'
+                                : kCanPurchasePremium
+                                ? 'View our plans to unlock all photos & chat'
+                                : 'This feature is not available on your account',
+                            style: TextStyle(
                               fontFamily: 'Plus Jakarta Sans',
                               fontSize: 11,
-                              color: Color(0xFF9A8A9E),
+                              color: AppColors.muted,
                             ),
                           ),
                         ],
@@ -102,7 +107,7 @@ class PaymentStatusWidget extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (!isPaid) ...[
+                if (!isPaid && kCanPurchasePremium) ...[
                   const SizedBox(height: 14),
                   Row(
                     children: [
@@ -115,7 +120,7 @@ class PaymentStatusWidget extends StatelessWidget {
                       const SizedBox(width: 8),
                       _buildFeaturePill(
                         Icons.calendar_month_rounded,
-                        '2 years',
+                        '5 years',
                       ),
                     ],
                   ),
@@ -124,7 +129,8 @@ class PaymentStatusWidget extends StatelessWidget {
                     width: double.infinity,
                     height: 46,
                     child: ElevatedButton(
-                      onPressed: () => context.push(AppRoutes.premiumLandingScreen),
+                      onPressed: () =>
+                          context.push(AppRoutes.premiumLandingScreen),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFFC8556A),
                         foregroundColor: Colors.white,
@@ -161,16 +167,16 @@ class PaymentStatusWidget extends StatelessWidget {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF0D3D22),
+                          color: paidSurface,
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
                               Icons.calendar_today_rounded,
                               size: 12,
-                              color: Color(0xFF4ADE80),
+                              color: paidForeground,
                             ),
                             SizedBox(width: 6),
                             Text(
@@ -179,7 +185,7 @@ class PaymentStatusWidget extends StatelessWidget {
                                 fontFamily: 'Plus Jakarta Sans',
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF4ADE80),
+                                color: paidForeground,
                               ),
                             ),
                           ],
@@ -192,16 +198,16 @@ class PaymentStatusWidget extends StatelessWidget {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF0D3D22),
+                          color: paidSurface,
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
                               Icons.chat_rounded,
                               size: 12,
-                              color: Color(0xFF4ADE80),
+                              color: paidForeground,
                             ),
                             SizedBox(width: 6),
                             Text(
@@ -210,7 +216,7 @@ class PaymentStatusWidget extends StatelessWidget {
                                 fontFamily: 'Plus Jakarta Sans',
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF4ADE80),
+                                color: paidForeground,
                               ),
                             ),
                           ],
@@ -231,9 +237,9 @@ class PaymentStatusWidget extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: const Color(0x1AFFFFFF),
+        color: AppColors.line10,
         borderRadius: BorderRadius.circular(100),
-        border: Border.all(color: const Color(0x33FFFFFF), width: 1),
+        border: Border.all(color: AppColors.line20, width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -242,10 +248,10 @@ class PaymentStatusWidget extends StatelessWidget {
           const SizedBox(width: 5),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Plus Jakarta Sans',
               fontSize: 10,
-              color: Color(0xFF9A8A9E),
+              color: AppColors.muted,
             ),
           ),
         ],

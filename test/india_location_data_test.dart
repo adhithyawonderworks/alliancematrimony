@@ -25,4 +25,15 @@ void main() {
       city: 'Chennai',
     ));
   });
+
+  test('has district choices for every Indian state and union territory', () {
+    for (final state in kIndianStatesAndUnionTerritories) {
+      expect(
+        districtsForState(state).length,
+        greaterThan(2),
+        reason:
+            '$state should have district choices as well as generic options',
+      );
+    }
+  });
 }

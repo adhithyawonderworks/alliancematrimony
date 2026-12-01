@@ -1,9 +1,18 @@
-import 'dart:js_util' as js_util;
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
+import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 Future<void> startPayuPayment({
+  required BuildContext context,
   required int amountInr,
   required void Function(String message) onFailure,
+  bool membershipSignup = false,
+  String firstName = '',
+  String email = '',
+  String phone = '',
+  String referralCode = '',
+  String? promoCode,
 }) async {
   try {
     final user = Supabase.instance.client.auth.currentUser;
@@ -11,8 +20,15 @@ Future<void> startPayuPayment({
       'create-payu-order',
       body: {
         'amount': amountInr,
-        'firstname': user?.userMetadata?['full_name'] ?? 'Alliance Member',
-        'email': user?.email ?? '',
+        'firstname': firstName.isNotEmpty
+            ? firstName
+            : user?.userMetadata?['full_name'] ?? 'Alliance Member',
+        'email': email.isNotEmpty ? email : user?.email ?? '',
+        'phone': phone,
+        'membershipSignup': membershipSignup,
+        'profileCompletion': membershipSignup,
+        'referralCode': referralCode,
+        'promoCode': promoCode,
       },
     );
     if (response.data is! Map) {
@@ -25,9 +41,7 @@ Future<void> startPayuPayment({
       return;
     }
     // Redirects the browser to PayU's hosted checkout page.
-    js_util.callMethod(js_util.globalThis, 'openPayuCheckout', [
-      js_util.jsify(order),
-    ]);
+    globalContext.callMethod('openPayuCheckout'.toJS, order.jsify());
   } catch (_) {
     onFailure('Unable to start payment. Please try again.');
   }

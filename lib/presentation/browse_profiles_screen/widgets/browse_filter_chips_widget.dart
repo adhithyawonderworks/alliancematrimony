@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../services/app_localizations.dart';
+import 'package:adithyamatrimony/theme/app_colors.dart';
 
 class BrowseFilterChipsWidget extends StatefulWidget {
   final String activeFilter;
@@ -52,21 +53,6 @@ class _BrowseFilterChipsWidgetState extends State<BrowseFilterChipsWidget> {
       'localizedLabel': _localizations.get('filter_verified'),
       'icon': Icons.verified_rounded,
     },
-    {
-      'label': 'Hindu',
-      'localizedLabel': 'Hindu',
-      'icon': Icons.temple_hindu_rounded,
-    },
-    {
-      'label': 'Christian',
-      'localizedLabel': 'Christian',
-      'icon': Icons.church_rounded,
-    },
-    {
-      'label': 'Muslim',
-      'localizedLabel': 'Muslim',
-      'icon': Icons.mosque_rounded,
-    },
   ];
 
   @override
@@ -90,12 +76,12 @@ class _BrowseFilterChipsWidgetState extends State<BrowseFilterChipsWidget> {
               decoration: BoxDecoration(
                 color: isActive
                     ? const Color(0xFFC8556A)
-                    : const Color(0x1AFFFFFF),
+                    : AppColors.line10,
                 borderRadius: BorderRadius.circular(100),
                 border: Border.all(
                   color: isActive
                       ? const Color(0xFFC8556A)
-                      : const Color(0x33FFFFFF),
+                      : AppColors.line20,
                   width: 1,
                 ),
               ),
@@ -105,7 +91,7 @@ class _BrowseFilterChipsWidgetState extends State<BrowseFilterChipsWidget> {
                   Icon(
                     filter['icon'] as IconData,
                     size: 12,
-                    color: isActive ? Colors.white : const Color(0xFF9A8A9E),
+                    color: isActive ? Colors.white : AppColors.muted,
                   ),
                   const SizedBox(width: 5),
                   Text(
@@ -114,7 +100,7 @@ class _BrowseFilterChipsWidgetState extends State<BrowseFilterChipsWidget> {
                       fontFamily: 'Plus Jakarta Sans',
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: isActive ? Colors.white : const Color(0xFF9A8A9E),
+                      color: isActive ? Colors.white : AppColors.muted,
                     ),
                   ),
                 ],

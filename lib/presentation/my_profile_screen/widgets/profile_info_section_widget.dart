@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:adithyamatrimony/theme/app_colors.dart';
 
 class ProfileField {
   final String label;
@@ -11,12 +12,20 @@ class ProfileInfoSectionWidget extends StatefulWidget {
   final String title;
   final IconData icon;
   final List<ProfileField> fields;
+  final VoidCallback? onEdit;
+  final Widget? footer;
+  final ValueChanged<int>? onFieldTap;
+  final Set<int> placeholderFields;
 
   const ProfileInfoSectionWidget({
     super.key,
     required this.title,
     required this.icon,
     required this.fields,
+    this.onEdit,
+    this.footer,
+    this.onFieldTap,
+    this.placeholderFields = const {},
   });
 
   @override
@@ -67,9 +76,9 @@ class _ProfileInfoSectionWidgetState extends State<ProfileInfoSectionWidget>
         filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
         child: Container(
           decoration: BoxDecoration(
-            color: const Color(0xFF1E1520).withAlpha(204),
+            color: AppColors.surface.withAlpha(204),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0x1AFFFFFF), width: 1),
+            border: Border.all(color: AppColors.line10, width: 1),
           ),
           child: Column(
             children: [
@@ -97,21 +106,29 @@ class _ProfileInfoSectionWidgetState extends State<ProfileInfoSectionWidget>
                       Expanded(
                         child: Text(
                           widget.title,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'Plus Jakarta Sans',
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFFEEE0F0),
+                            color: AppColors.text,
                           ),
                         ),
                       ),
+                      if (widget.onEdit != null)
+                        IconButton(
+                          tooltip: 'Edit ${widget.title}',
+                          onPressed: widget.onEdit,
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          color: AppColors.muted,
+                          visualDensity: VisualDensity.compact,
+                        ),
                       AnimatedRotation(
                         turns: _expanded ? 0 : -0.25,
                         duration: const Duration(milliseconds: 250),
-                        child: const Icon(
+                        child: Icon(
                           Icons.keyboard_arrow_down_rounded,
                           size: 20,
-                          color: Color(0xFF9A8A9E),
+                          color: AppColors.muted,
                         ),
                       ),
                     ],
@@ -122,53 +139,63 @@ class _ProfileInfoSectionWidgetState extends State<ProfileInfoSectionWidget>
                 sizeFactor: _expandAnim,
                 child: Column(
                   children: [
-                    const Divider(
-                      height: 1,
-                      color: Color(0x1AFFFFFF),
-                      thickness: 1,
-                    ),
+                    Divider(height: 1, color: AppColors.line10, thickness: 1),
                     ...widget.fields.asMap().entries.map((entry) {
                       final i = entry.key;
                       final field = entry.value;
                       return Column(
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                SizedBox(
-                                  width: 130,
-                                  child: Text(
-                                    field.label,
-                                    style: const TextStyle(
-                                      fontFamily: 'Plus Jakarta Sans',
-                                      fontSize: 12,
-                                      color: Color(0xFF9A8A9E),
+                          InkWell(
+                            onTap: widget.onFieldTap == null
+                                ? null
+                                : () => widget.onFieldTap!(i),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  SizedBox(
+                                    width: 130,
+                                    child: Text(
+                                      field.label,
+                                      style: TextStyle(
+                                        fontFamily: 'Plus Jakarta Sans',
+                                        fontSize: 12,
+                                        color: AppColors.muted,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                Expanded(
-                                  child: Text(
-                                    field.value,
-                                    style: const TextStyle(
-                                      fontFamily: 'Plus Jakarta Sans',
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w500,
-                                      color: Color(0xFFEEE0F0),
+                                  Expanded(
+                                    child: Text(
+                                      field.value,
+                                      style: TextStyle(
+                                        fontFamily: 'Plus Jakarta Sans',
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w500,
+                                        color:
+                                            widget.placeholderFields.contains(i)
+                                            ? const Color(0xFFC8556A)
+                                            : AppColors.text,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                  if (widget.onFieldTap != null)
+                                    Icon(
+                                      Icons.chevron_right,
+                                      size: 20,
+                                      color: AppColors.muted,
+                                    ),
+                                ],
+                              ),
                             ),
                           ),
                           if (i < widget.fields.length - 1)
-                            const Divider(
+                            Divider(
                               height: 1,
-                              color: Color(0x0AFFFFFF),
+                              color: AppColors.line5,
                               thickness: 1,
                               indent: 14,
                               endIndent: 14,
@@ -176,6 +203,7 @@ class _ProfileInfoSectionWidgetState extends State<ProfileInfoSectionWidget>
                         ],
                       );
                     }),
+                    if (widget.footer != null) widget.footer!,
                     const SizedBox(height: 4),
                   ],
                 ),

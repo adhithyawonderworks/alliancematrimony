@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../my_profile_screen.dart';
+import '../my_profile_screen.dart';
+import 'package:adithyamatrimony/theme/app_colors.dart';
 
 class ProfileCompletionTipsWidget extends StatelessWidget {
   final MyProfileData profile;
@@ -29,12 +30,6 @@ class ProfileCompletionTipsWidget extends StatelessWidget {
       tips.add(const _TipItem(
         icon: Icons.people_alt_outlined,
         text: 'Add your community details',
-      ));
-    }
-    if (profile.facebookLink.trim().isEmpty) {
-      tips.add(const _TipItem(
-        icon: Icons.link_rounded,
-        text: 'Add your social profile link',
       ));
     }
     if (profile.partnerAgeRange.trim().isEmpty) {
@@ -66,20 +61,20 @@ class ProfileCompletionTipsWidget extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFF1E1520),
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0x1AFFFFFF), width: 1),
+          border: Border.all(color: AppColors.line10, width: 1),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Profile Tips',
               style: TextStyle(
                 fontFamily: 'Plus Jakarta Sans',
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFFEEE0F0),
+                color: AppColors.text,
               ),
             ),
             const SizedBox(height: 12),
@@ -106,10 +101,10 @@ class ProfileCompletionTipsWidget extends StatelessWidget {
                     Expanded(
                       child: Text(
                         tip.text,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'Plus Jakarta Sans',
                           fontSize: 12,
-                          color: Color(0xFFCCBDD0),
+                          color: AppColors.textSoft,
                         ),
                       ),
                     ),
