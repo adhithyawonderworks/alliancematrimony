@@ -17,9 +17,12 @@
       .thejas-logo img { width:60px; height:32.4px; object-fit:contain; }
       .card { width:min(480px,100%); padding:34px 30px; border-radius:24px; background:rgba(36,16,31,.82);
         border:1px solid rgba(245,215,110,.25); box-shadow:0 30px 80px rgba(0,0,0,.45); backdrop-filter:blur(14px); }
-      .brand { display:flex; align-items:center; gap:12px; margin-bottom:22px; font-weight:700; font-size:18px; }
+      .brand { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:22px; font-weight:700; font-size:18px; }
+      .brand-left { display:flex; align-items:center; gap:12px; }
       .brand img { width:44px; height:44px; border-radius:12px; }
       .brand span b { color:var(--gold); font-weight:600; }
+      .brand .thejas { flex:none; }
+      .brand .thejas img { width:50px; height:27px; object-fit:contain; }
       h1 { margin:0 0 8px; font-family:Georgia,serif; font-weight:500; font-size:30px; }
       p { color:var(--muted); line-height:1.6; font-size:15px; margin:0 0 18px; }
       .price { margin:18px 0; padding:20px; border-radius:16px; text-align:center;
@@ -52,9 +55,8 @@
     </style>
   </head>
   <body>
-    <div class="thejas-logo"><img src="thejas-logo-transparent.png" alt="Thejas Technologies India" /></div>
     <main class="card">
-      <div class="brand"><img src="../assets/images/alliance_app_icon.png" alt="" /><span>Alliance <b>Matrimony</b></span></div>
+      <div class="brand"><div class="brand-left"><img src="../assets/images/alliance_app_icon.png" alt="" /><span>Alliance <b>Matrimony</b></span></div><div class="thejas"><img src="thejas-logo-transparent.png" alt="Thejas Technologies India" /></div></div>
 
       <h1>Get your membership</h1>
       <p id="intro">Complete payment via UPI and log in to the app with the same email or mobile number.</p>
