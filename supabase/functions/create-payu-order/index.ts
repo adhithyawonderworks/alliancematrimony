@@ -139,6 +139,7 @@ Deno.serve(async (request) => {
       phone,
       surl: callbackUrl,
       furl: callbackUrl,
+      drop_category: 'UPI',
       udf1,
       hash,
     });
