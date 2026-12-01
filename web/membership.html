@@ -53,13 +53,13 @@
       .company .contact { display:grid; gap:6px; font-size:13px; min-width:0; }
       .company .contact a { text-decoration:none; overflow-wrap:anywhere; }
       .play-store-btn { position:fixed; bottom:24px; right:24px; z-index:100; }
-      .play-store-btn a { display:flex; align-items:center; justify-content:center; gap:12px; padding:16px 24px;
-        background:linear-gradient(135deg,#1f5e3f,#2a8a57); border:2px solid rgba(245,215,110,.4); border-radius:16px;
-        text-decoration:none; color:#fff; font-weight:700; font-size:16px; box-shadow:0 8px 24px rgba(0,0,0,.4);
+      .play-store-btn a { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:16px 20px;
+        background:rgba(255,255,255,.95); border:none; border-radius:16px;
+        text-decoration:none; color:#333; font-weight:700; font-size:12px; box-shadow:0 8px 24px rgba(0,0,0,.3);
         transition:all 0.3s; cursor:pointer; white-space:nowrap; }
-      .play-store-btn a:hover { background:linear-gradient(135deg,#2a8a57,#3aa969); border-color:rgba(245,215,110,.6); transform:translateY(-2px); box-shadow:0 12px 32px rgba(0,0,0,.5); }
-      .play-store-btn svg { width:28px; height:28px; }
-      @media (max-width:768px) { .play-store-btn { bottom:16px; right:16px; } .play-store-btn a { padding:12px 16px; font-size:14px; gap:8px; } .play-store-btn svg { width:24px; height:24px; } }
+      .play-store-btn a:hover { background:#fff; transform:translateY(-2px); box-shadow:0 12px 32px rgba(0,0,0,.4); }
+      .play-store-btn img { width:120px; height:auto; }
+      @media (max-width:768px) { .play-store-btn { bottom:16px; right:16px; } .play-store-btn a { padding:12px 16px; gap:6px; } .play-store-btn img { width:100px; } }
     </style>
   </head>
   <body>
@@ -224,8 +224,8 @@
     </script>
     <div class="play-store-btn">
       <a href="https://play.google.com/store/apps/details?id=com.bnwdevs.alliancematrimony&pcampaignid=web_share" target="_blank">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 13.5v8.25c0 .825.675 1.5 1.5 1.5h15c.825 0 1.5-.675 1.5-1.5v-8.25m-18 0l9-7.5 9 7.5m-18 0h18"/></svg>
-        Download App Now
+        <img src="google-play-logo.png" alt="Google Play" />
+        OUR APP
       </a>
     </div>
   </body>
