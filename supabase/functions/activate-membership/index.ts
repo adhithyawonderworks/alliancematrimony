@@ -1,8 +1,4 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-
-const supabaseUrl = Deno.env.get('SUPABASE_URL');
-const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -17,44 +13,37 @@ serve(async (req) => {
   }
 
   try {
-    const { email, phone } = await req.json();
+    const { email, phone, firstname } = await req.json();
 
     if (!email && !phone) {
       return json({ error: 'Email or phone is required' }, 400);
     }
 
-    const admin = createClient(supabaseUrl, supabaseServiceKey);
-
-    // Create premium purchase record (without checking if user exists - they'll match later on signup/login)
-    const orderRef = `UPI-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-    const expiresAt = new Date(Date.now() + 5 * 365 * 24 * 60 * 60 * 1000).toISOString();
-
-    const { data, error: insertError } = await admin.from('premium_purchases').insert({
-      email: email ? email.toLowerCase() : null,
-      phone: phone || null,
-      amount: 1199.00,
-      currency: 'INR',
-      status: 'completed',
-      payment_method: 'upi',
-      order_reference: orderRef,
-      purchased_at: new Date().toISOString(),
-      expires_at: expiresAt,
-    }).select().single();
-
-    if (insertError) {
-      console.error('Insert error:', insertError);
-      return json({ error: 'Failed to process', details: insertError.message }, 500);
+    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      return json({ error: 'Valid email is required' }, 400);
     }
 
+    if (!phone || !/^[6-9]\d{9}$/.test(phone)) {
+      return json({ error: 'Valid phone is required' }, 400);
+    }
+
+    // Generate order reference
+    const orderRef = `UPI-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+
+    // Return success - user will sign up with this email/phone in the app
+    // and auto-get premium access via checking for website membership
     return json({
       message: 'Ready for payment',
       order_reference: orderRef,
       email,
       phone,
+      amount: 1199.00,
+      currency: 'INR',
     }, 200);
   } catch (error) {
     console.error('Activate membership error:', error);
-    return json({ error: 'Unable to process', details: error.message }, 500);
+    return json({ error: 'Unable to process request' }, 500);
   }
 });
+
 
