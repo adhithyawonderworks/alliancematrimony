@@ -54,7 +54,7 @@
       <div class="brand"><img src="../assets/images/alliance_app_icon.png" alt="" /><span>Alliance <b>Matrimony</b></span></div>
 
       <h1>Get your membership</h1>
-      <p id="intro">Pay here first, then create an account or log in to the app with the same email or mobile number.</p>
+      <p id="intro">Complete payment via UPI and log in to the app with the same email or mobile number.</p>
 
       <div class="price"><strong>&#8377;1,199</strong><span>Limited-period offer &middot; One-time payment &middot; 5 years of unlimited usage &middot; incl. GST</span></div>
       <ul>
@@ -68,7 +68,7 @@
         <input id="name" type="text" autocomplete="name" maxlength="60" />
         <label for="email">Email address</label>
         <input id="email" type="email" autocomplete="email" placeholder="you@example.com" maxlength="60" />
-        <label for="phone">Mobile number</label>
+        <label for="phone">Mobile number <span style="font-size:11px; color:var(--gold);">(linked with GPay, PhonePe, Paytm)</span></label>
         <div class="phone">
           <input class="cc" value="+91" disabled aria-label="Country code" />
           <input id="phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit number" />
@@ -80,7 +80,7 @@
         <button id="pay" type="submit">Join Now</button>
       </form>
       <div class="msg" id="msg" role="status"></div>
-      <p class="note" id="payment-note">Use PayU to purchase membership, then log in to the app with the same email address or mobile number.</p>
+      <p class="note" id="payment-note">Complete payment and then log in to the app with the same email address or mobile number.</p>
       <div class="company">
         <div class="logo"><span class="powered-by">Powered by</span><img src="thejas-logo-transparent.png" alt="Thejas Technologies India" /></div>
         <div class="divider"></div>
@@ -92,7 +92,6 @@
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="payu_checkout.js"></script>
     <script>
       var SUPABASE_URL = 'https://dsvapacndcszdgmvyaub.supabase.co';
       var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRzdmFwYWNuZGNzemRnbXZ5YXViIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyMTQ3NDksImV4cCI6MjA5OTc5MDc0OX0.fDpPlp9nmdtgbkdADlx-9pALvZxDIftKlwYkxvSHSxA';
@@ -125,7 +124,7 @@
 
       function busy() {
         pay.disabled = true;
-        say('Opening payment...');
+        say('Opening UPI payment...');
       }
 
       function details() {
@@ -153,12 +152,12 @@
           var response = result.error.context;
           if (response && response.json) {
             var errorBody = await response.json().catch(function () { return null; });
-            throw new Error((errorBody && errorBody.error) || 'Unable to process payment. Please try again.');
+            throw new Error((errorBody && errorBody.error) || 'Unable to process. Please try again.');
           }
-          throw new Error('Unable to process payment. Please try again.');
+          throw new Error('Unable to process. Please try again.');
         }
         if (!result.data || result.data.error) {
-          throw new Error((result.data && result.data.error) || 'Unable to process payment. Please try again.');
+          throw new Error((result.data && result.data.error) || 'Unable to process. Please try again.');
         }
         return result.data;
       }
@@ -173,7 +172,16 @@
         if (!valid(data)) return;
         busy();
         try {
-          window.openPayuCheckout(await invoke('create-payu-order', data));
+          // Activate membership
+          await invoke('activate-membership', {
+            email: data.email,
+            phone: data.phone,
+            firstname: data.firstname
+          });
+          // Open UPI link
+          var orderId = 'ORDER-' + Date.now();
+          var upiUrl = 'upi://pay?pa=alliancematrimonyofficial-1@okhdfcbank&pn=Alliance%20Matrimony&tr=' + orderId + '&tn=Premium%20Fee&am=1199.00&cu=INR';
+          window.location.href = upiUrl;
         } catch (error) {
           fail(error.message || 'Unable to start payment. Please try again.');
         }
