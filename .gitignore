@@ -46,9 +46,19 @@ test_result*
 !/web/features.html
 !/web/child-safety.html
 !/web/membership.html
+!/web/upi-payment.html
 !/web/payment-success.html
+!/web/contactus.html
+!/web/homepage.html
+!/web/terms.html
+!/web/privacy.html
+!/web/refunds.html
+!/web/ref/
 !/web/CNAME
 !/web/payu_checkout.js
+!/web/thejas-logo-transparent.png
+!/web/upi_qr.jpeg
+!/web/site.css
 
 # Symbolication related
 app.*.symbols

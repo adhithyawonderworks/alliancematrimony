@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#24101f" />
+    <title>Alliance Matrimony | UPI Payment</title>
+    <link rel="icon" type="image/png" href="../assets/images/alliance_app_icon.png" />
+    <style>
+      :root { --ink:#24101f; --berry:#9d3155; --coral:#ec6b72; --gold:#f5d76e; --muted:#cdbcc8; }
+      * { box-sizing: border-box; }
+      body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px;
+        font-family:"Aptos","Segoe UI",Arial,sans-serif; color:#fff;
+        background: radial-gradient(circle at 15% 10%, #7a2a52 0, transparent 45%),
+                    radial-gradient(circle at 85% 90%, #c8556a 0, transparent 40%), #1b0d1a; }
+      .card { width:min(480px,100%); padding:40px 30px; border-radius:24px; background:rgba(36,16,31,.82);
+        border:1px solid rgba(245,215,110,.25); box-shadow:0 30px 80px rgba(0,0,0,.45); backdrop-filter:blur(14px); text-align:center; }
+      .brand { display:flex; align-items:center; justify-content:center; gap:12px; margin-bottom:28px; font-weight:700; font-size:18px; }
+      .brand img { width:44px; height:44px; border-radius:12px; }
+      .brand span b { color:var(--gold); font-weight:600; }
+      h1 { margin:0 0 24px; font-family:Georgia,serif; font-weight:500; font-size:28px; }
+      .message { margin:0 0 32px; padding:20px; border-radius:16px;
+        background:linear-gradient(135deg, rgba(200,85,106,.35), rgba(232,168,124,.2)); border:1px solid rgba(245,215,110,.35); }
+      .message p { color:#fff; line-height:1.8; font-size:18px; font-weight:500; margin:0; }
+      .qr-section { margin:32px 0; }
+      .qr-label { color:var(--muted); font-size:16px; margin-bottom:20px; }
+      #upi-qr { max-width:280px; width:100%; border-radius:12px; border:3px solid rgba(245,215,110,.35); }
+      .instructions { margin:28px 0 0; font-size:14px; color:var(--muted); line-height:1.6; }
+      .back-btn { margin-top:28px; padding:14px 28px; border:1px solid rgba(245,215,110,.35); border-radius:12px; 
+        background:transparent; color:var(--gold); font-size:14px; cursor:pointer; transition:all 0.3s; font-weight:600; }
+      .back-btn:hover { background:rgba(245,215,110,.15); border-color:rgba(245,215,110,.6); }
+      .company { display:flex; align-items:center; justify-content:center; gap:16px; margin-top:32px; padding-top:24px; border-top:1px solid rgba(255,255,255,.15); flex-wrap:wrap; }
+      .logo { flex:none; text-align:center; }
+      .powered-by { display:block; margin-bottom:4px; color:var(--muted); font-size:10px; }
+      .logo img { display:block; width:98px; height:53.2px; object-fit:contain; }
+      .company .divider { align-self:stretch; width:1px; background:rgba(255,255,255,.3); min-height:40px; }
+      .company .contact { display:grid; gap:6px; font-size:13px; min-width:0; }
+      .company .contact a { color:var(--gold); text-decoration:none; }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="brand"><img src="../assets/images/alliance_app_icon.png" alt="" /><span>Alliance <b>Matrimony</b></span></div>
+
+      <h1>Secure Payment</h1>
+
+      <div class="message">
+        <p>✓ Complete payment and then log in to the app with the same email address or mobile number.</p>
+      </div>
+
+      <div class="qr-section">
+        <p class="qr-label">Scan with any UPI app to pay ₹1,199</p>
+        <img id="upi-qr" src="upi_qr.jpeg" alt="UPI QR Code" />
+      </div>
+
+      <div class="instructions">
+        <p><strong>Payment Instructions:</strong></p>
+        <p>1. Open any UPI app (Google Pay, PhonePe, Paytm, BHIM)</p>
+        <p>2. Scan this QR code</p>
+        <p>3. Complete the payment</p>
+        <p>4. Log in to Alliance Matrimony app with your email or mobile number</p>
+      </div>
+
+      <button class="back-btn" onclick="window.close();">← Close Window</button>
+
+      <div class="company">
+        <div class="logo"><span class="powered-by">Powered by</span><img src="thejas-logo-transparent.png" alt="Thejas Technologies India" /></div>
+        <div class="divider"></div>
+        <div class="contact">
+          <a href="mailto:support@alliancematrimony.online">support@alliancematrimony.online</a>
+          <a href="tel:+917899873947">+91 7899873947</a>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>
