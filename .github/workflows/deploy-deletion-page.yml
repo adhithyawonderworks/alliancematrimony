@@ -19,7 +19,7 @@ on:
       - 'web/ref/index.html'
       - 'web/payment-success.html'
       - 'web/profile.html'
-      - 'web/contact.html'
+      - 'web/contactus.html'
       - 'web/thejas-logo-transparent.png'
       - 'web/payu_checkout.js'
       - 'assets/images/alliance_app_icon.png'
@@ -66,7 +66,7 @@ jobs:
           cp web/ref/index.html _site/ref/index.html
           cp web/payment-success.html _site/payment-success.html
           cp web/profile.html _site/profile.html
-          cp web/contact.html _site/contact.html
+          cp web/contactus.html _site/contactus.html
           cp web/thejas-logo-transparent.png _site/thejas-logo-transparent.png
           cp web/payu_checkout.js _site/payu_checkout.js
           cp web/site.css _site/site.css
