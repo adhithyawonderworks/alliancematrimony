@@ -52,14 +52,10 @@
       .company .divider { align-self:stretch; width:1px; background:rgba(255,255,255,.3); }
       .company .contact { display:grid; gap:6px; font-size:13px; min-width:0; }
       .company .contact a { text-decoration:none; overflow-wrap:anywhere; }
-      .play-store-btn { position:fixed; bottom:24px; right:24px; z-index:100; }
-      .play-store-btn a { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:16px 20px;
-        background:rgba(255,255,255,.95); border:none; border-radius:16px;
-        text-decoration:none; color:#333; font-weight:700; font-size:12px; box-shadow:0 8px 24px rgba(0,0,0,.3);
-        transition:all 0.3s; cursor:pointer; white-space:nowrap; }
-      .play-store-btn a:hover { background:#fff; transform:translateY(-2px); box-shadow:0 12px 32px rgba(0,0,0,.4); }
-      .play-store-btn img { width:120px; height:auto; }
-      @media (max-width:768px) { .play-store-btn { bottom:16px; right:16px; } .play-store-btn a { padding:12px 16px; gap:6px; } .play-store-btn img { width:100px; } }
+      .app-download { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }
+      .app-download .label { font-size:11px; color:var(--muted); margin-bottom:4px; }
+      .app-download a { display:flex; align-items:center; justify-content:center; gap:4px; }
+      .app-download img { width:80px; height:auto; }
     </style>
   </head>
   <body>
@@ -99,11 +95,17 @@
       <div class="msg" id="msg" role="status"></div>
       <p class="note" id="payment-note">Complete payment and then log in to the app with the same email address or mobile number.</p>
       <div class="company">
-        <div class="contact" style="width:100%;">
+        <div class="contact">
           <div style="font-size:11px; color:var(--muted); margin-bottom:4px;">Email us @</div>
           <a href="mailto:support@alliancematrimony.online">support@alliancematrimony.online</a>
           <div style="font-size:11px; color:var(--muted); margin-top:8px; margin-bottom:4px;">WhatsApp us @</div>
           <a href="https://wa.me/917899873947" target="_blank">7899873947</a>
+        </div>
+        <div class="app-download">
+          <div class="label">GET THE APP ON</div>
+          <a href="https://play.google.com/store/apps/details?id=com.bnwdevs.alliancematrimony&pcampaignid=web_share" target="_blank">
+            <img src="google-play-logo.png" alt="Google Play" />
+          </a>
         </div>
       </div>
     </main>
@@ -222,11 +224,5 @@
         }
       });
     </script>
-    <div class="play-store-btn">
-      <a href="https://play.google.com/store/apps/details?id=com.bnwdevs.alliancematrimony&pcampaignid=web_share" target="_blank">
-        <img src="google-play-logo.png" alt="Google Play" />
-        OUR APP
-      </a>
-    </div>
   </body>
 </html>
