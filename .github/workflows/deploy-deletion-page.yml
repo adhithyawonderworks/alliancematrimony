@@ -22,6 +22,7 @@ on:
       - 'web/profile.html'
       - 'web/contactus.html'
       - 'web/thejas-logo-transparent.png'
+      - 'web/google-play-logo.png'
       - 'web/payu_checkout.js'
       - 'web/upi_qr.jpeg'
       - 'assets/images/alliance_app_icon.png'
@@ -71,6 +72,7 @@ jobs:
           cp web/profile.html _site/profile.html
           cp web/contactus.html _site/contactus.html
           cp web/thejas-logo-transparent.png _site/thejas-logo-transparent.png
+          cp web/google-play-logo.png _site/google-play-logo.png
           cp web/payu_checkout.js _site/payu_checkout.js
           cp web/site.css _site/site.css
           cp web/upi_qr.jpeg _site/upi_qr.jpeg
