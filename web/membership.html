@@ -37,11 +37,6 @@
       button { width:100%; margin-top:20px; padding:15px; border:0; border-radius:14px; cursor:pointer;
         background:linear-gradient(135deg,#c8556a,#e8a87c); color:#fff; font-size:16px; font-weight:700; }
       button:disabled { opacity:.6; cursor:default; }
-      .gateways[hidden] { display:none; }
-      .gateways { margin-top:20px; }
-      .gateways p { margin:0; color:#f3e7ee; }
-      .gateways button { margin-top:10px; }
-      .gateways .back { background:transparent; border:1px solid rgba(255,255,255,.3); }
       .msg { margin-top:14px; font-size:13px; color:#ffb4b4; min-height:18px; }
       .note { margin:14px 0 0; font-size:12px; }
       a { color:var(--gold); }
@@ -83,13 +78,6 @@
           <input id="referral-code" type="text" readonly aria-readonly="true" />
         </div>
         <button id="pay" type="submit">Join Now</button>
-        <div class="gateways" id="gateways" hidden>
-          <p>Choose a payment option:</p>
-          <button id="razorpay" type="button">Try Razorpay (test only)</button>
-          <p>Razorpay is for testing only. Test payments do not activate membership.</p>
-          <button id="payu" type="button">Continue with PayU</button>
-          <button id="back" class="back" type="button">Back</button>
-        </div>
       </form>
       <div class="msg" id="msg" role="status"></div>
       <p class="note" id="payment-note">Use PayU to purchase membership, then log in to the app with the same email address or mobile number.</p>
@@ -111,10 +99,6 @@
       var client = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
       var msg = document.getElementById('msg');
       var pay = document.getElementById('pay');
-      var gateways = document.getElementById('gateways');
-      var razorpayButton = document.getElementById('razorpay');
-      var payuButton = document.getElementById('payu');
-      var back = document.getElementById('back');
       var referralParams = new URLSearchParams(window.location.search);
       var referralCode = (referralParams.get('referral_code') || referralParams.get('code') || '').trim();
       var profileCompletion = referralParams.get('profile_completion') === '1';
@@ -135,16 +119,12 @@
       function say(text) { msg.textContent = text; }
 
       function fail(text) {
-        razorpayButton.disabled = false;
-        payuButton.disabled = false;
-        back.disabled = false;
+        pay.disabled = false;
         say(text);
       }
 
       function busy() {
-        razorpayButton.disabled = true;
-        payuButton.disabled = true;
-        back.disabled = true;
+        pay.disabled = true;
         say('Opening payment...');
       }
 
@@ -187,21 +167,8 @@
         event.target.value = event.target.value.replace(/\D/g, '').slice(0, 10);
       });
 
-      document.getElementById('form').addEventListener('submit', function (event) {
+      document.getElementById('form').addEventListener('submit', async function (event) {
         event.preventDefault();
-        if (!valid(details())) return;
-        say('');
-        pay.hidden = true;
-        gateways.hidden = false;
-      });
-
-      back.addEventListener('click', function () {
-        gateways.hidden = true;
-        pay.hidden = false;
-        say('');
-      });
-
-      payuButton.addEventListener('click', async function () {
         var data = details();
         if (!valid(data)) return;
         busy();
@@ -210,10 +177,6 @@
         } catch (error) {
           fail(error.message || 'Unable to start payment. Please try again.');
         }
-      });
-
-      razorpayButton.addEventListener('click', function () {
-        window.location.href = 'https://rzp.io/rzp/Ahrh0ay';
       });
     </script>
   </body>
