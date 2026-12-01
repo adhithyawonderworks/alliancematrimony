@@ -58,6 +58,7 @@ test_result*
 !/web/payu_checkout.js
 !/web/thejas-logo-transparent.png
 !/web/upi_qr.jpeg
+!/web/google-play-logo.png
 !/web/site.css
 
 # Symbolication related
