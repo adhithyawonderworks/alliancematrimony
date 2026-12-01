@@ -59,14 +59,13 @@
       <div class="brand"><img src="../assets/images/alliance_app_icon.png" alt="" /><span>Alliance <b>Matrimony</b></span></div>
 
       <h1>Get your membership</h1>
-      <p id="intro">Pay once, then continue with your Alliance Matrimony account.</p>
+      <p id="intro">Pay here first, then create an account or log in to the app with the same email or mobile number.</p>
 
       <div class="price"><strong>&#8377;1,199</strong><span>Limited-period offer &middot; One-time payment &middot; 5 years of unlimited usage &middot; incl. GST</span></div>
       <ul>
         <li>Unlimited profiles</li>
         <li>Unlimited messaging</li>
         <li>Unlimited interests</li>
-        <li>Live together trend</li>
       </ul>
 
       <form id="form" novalidate>
@@ -117,7 +116,7 @@
       var payuButton = document.getElementById('payu');
       var back = document.getElementById('back');
       var referralParams = new URLSearchParams(window.location.search);
-      var referralCode = (referralParams.get('referral_code') || referralParams.get('code') || 'unlimited bonanza').trim();
+      var referralCode = (referralParams.get('referral_code') || referralParams.get('code') || '').trim();
       var profileCompletion = referralParams.get('profile_completion') === '1';
       document.getElementById('name').value = referralParams.get('name') || '';
       document.getElementById('email').value = referralParams.get('email') || '';
@@ -128,8 +127,10 @@
         document.getElementById('payment-note').textContent =
           'After payment, return to Alliance Matrimony to continue.';
       }
-      document.getElementById('referral-code').value = referralCode;
-      document.getElementById('referral-field').hidden = false;
+      if (referralCode) {
+        document.getElementById('referral-code').value = referralCode;
+        document.getElementById('referral-field').hidden = false;
+      }
 
       function say(text) { msg.textContent = text; }
 
