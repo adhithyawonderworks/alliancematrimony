@@ -25,6 +25,19 @@ function locationHeader(request: Request, name: string) {
   return (request.headers.get(name) ?? '').trim().slice(0, 100);
 }
 
+function statisticsFilters(value: unknown) {
+  if (value === undefined) value = {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const input = value as Record<string, unknown>;
+  const filters: Record<string, string> = {};
+  for (const key of ['name', 'email', 'phone', 'location', 'excludeIp']) {
+    const item = input[key] === undefined ? '' : input[key];
+    if (typeof item !== 'string' || item.length > 100) return null;
+    filters[key] = item.trim();
+  }
+  return filters;
+}
+
 Deno.serve(async (request) => {
   const origin = request.headers.get('origin') ?? '';
   if (!origins.has(origin)) return new Response('Forbidden', { status: 403 });
@@ -76,9 +89,11 @@ Deno.serve(async (request) => {
 
       const date = typeof body.date === 'string' ? body.date : '';
       const page = body.page;
+      const filters = statisticsFilters(body.filters);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isInteger(page) || page < 0 || page > 10000) {
         return response(origin, { error: 'Invalid date or page' }, 400);
       }
+      if (!filters) return response(origin, { error: 'Invalid filters' }, 400);
       const start = new Date(`${date}T00:00:00+05:30`);
       if (Number.isNaN(start.getTime()) || new Date(start.getTime() + 19800000).toISOString().slice(0, 10) !== date) {
         return response(origin, { error: 'Invalid date' }, 400);
@@ -86,23 +101,14 @@ Deno.serve(async (request) => {
       const end = new Date(start.getTime() + 86400000);
       const from = start.toISOString();
       const to = end.toISOString();
-      const [{ data: events, count, error }, visits, membershipVisits] = await Promise.all([
-        admin.from('website_visit_events').select(
-          'id,created_at,event_type,page_path,ip_address,country,region,city,contact_name,contact_email,contact_phone',
-          { count: 'exact' },
-        ).gte('created_at', from).lt('created_at', to)
-          .order('created_at', { ascending: false }).order('id', { ascending: false })
-          .range(page * 100, page * 100 + 99),
-        admin.from('website_visit_events').select('id', { count: 'exact', head: true })
-          .eq('event_type', 'visit').gte('created_at', from).lt('created_at', to),
-        admin.from('website_visit_events').select('id', { count: 'exact', head: true })
-          .eq('event_type', 'visit').eq('page_path', '/membership.html')
-          .gte('created_at', from).lt('created_at', to),
-      ]);
+      const { data, error } = await admin.rpc('filtered_website_statistics', {
+        p_from: from, p_to: to, p_page: page,
+        p_name: filters.name, p_email: filters.email, p_phone: filters.phone,
+        p_location: filters.location, p_exclude_ip: filters.excludeIp,
+      });
       if (error) throw error;
-      if (visits.error) throw visits.error;
-      if (membershipVisits.error) throw membershipVisits.error;
-      return response(origin, { events, total: count, visits: visits.count, membership_visits: membershipVisits.count });
+      if (!data) throw new Error('Website statistics returned no data');
+      return response(origin, data);
     }
     return response(origin, { error: 'Unknown action' }, 400);
   } catch (error) {

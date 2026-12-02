@@ -45,6 +45,7 @@
           <label>Email <input id="filter-email" maxlength="100" autocomplete="off" /></label>
           <label>Phone number <input id="filter-phone" maxlength="100" autocomplete="off" /></label>
           <label>Location <input id="filter-location" maxlength="100" autocomplete="off" /></label>
+          <label>Exclude IP address <input id="filter-exclude-ip" maxlength="100" autocomplete="off" placeholder="Example: 203.0.113.10" /></label>
           <button type="submit">Apply filters</button>
           <button id="clear-filters" type="button">Clear filters</button>
         </form>
@@ -69,7 +70,7 @@
       var token = '', pages = { signup:0, login:0 }, totals = { signup:0, login:0 }, version = 0;
       var dateInput = document.getElementById('date'), statusText = document.getElementById('status');
       dateInput.value = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Kolkata', year:'numeric', month:'2-digit', day:'2-digit' }).format(new Date());
-      var activeDate = dateInput.value, activeFilters = { name:'', email:'', phone:'', location:'' };
+      var activeDate = dateInput.value, activeFilters = { name:'', email:'', phone:'', location:'', excludeIp:'' };
       async function load(type, requestVersion) {
         var result = await fetch(base + '/functions/v1/app-statistics', {
           method:'POST', headers:{ 'Content-Type':'application/json', apikey:anonKey, Authorization:'Bearer ' + token },
@@ -125,9 +126,8 @@
       function show() { refresh().catch(function () {}); }
       function applyFilters() {
         activeDate = dateInput.value;
-        ['name','email','phone','location'].forEach(function (key) {
-          activeFilters[key] = document.getElementById('filter-' + key).value.trim();
-        });
+        ['name','email','phone','location'].forEach(function (key) { activeFilters[key] = document.getElementById('filter-' + key).value.trim(); });
+        activeFilters.excludeIp = document.getElementById('filter-exclude-ip').value.trim();
         pages = { signup:0, login:0 };
         show();
       }
@@ -135,7 +135,7 @@
       document.getElementById('refresh').addEventListener('click', show);
       document.getElementById('filters').addEventListener('submit', function (event) { event.preventDefault(); applyFilters(); });
       document.getElementById('clear-filters').addEventListener('click', function () {
-        ['name','email','phone','location'].forEach(function (key) { document.getElementById('filter-' + key).value = ''; });
+        ['name','email','phone','location','exclude-ip'].forEach(function (key) { document.getElementById('filter-' + key).value = ''; });
         applyFilters();
       });
       ['signup','login'].forEach(function (type) {
@@ -144,8 +144,8 @@
       });
       document.getElementById('signout').addEventListener('click', function () {
         version++; token = ''; pages = { signup:0, login:0 };
-        activeFilters = { name:'', email:'', phone:'', location:'' };
-        ['name','email','phone','location'].forEach(function (key) { document.getElementById('filter-' + key).value = ''; });
+        activeFilters = { name:'', email:'', phone:'', location:'', excludeIp:'' };
+        ['name','email','phone','location','exclude-ip'].forEach(function (key) { document.getElementById('filter-' + key).value = ''; });
         ['signup','login'].forEach(function (type) { document.getElementById(type + '-events').replaceChildren(); });
         document.getElementById('dashboard').hidden = true;
         document.getElementById('login').hidden = false;
