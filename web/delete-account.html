@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
   <meta name="description" content="Alliance Matrimony account and data deletion request page">
   <title>Delete your Alliance Matrimony account</title>
   <style>
@@ -59,8 +60,9 @@
           <input id="reference" name="reference" type="text" autocomplete="off" placeholder="If available">
           <button type="submit">Open email request</button>
         </form>
-        <div class="note"><p>For your security, deletion starts only after you open the confirmation link sent to that email address.</p></div>
+        <div class="note"><p>For your security, deletion starts only after you open the email link and confirm your request.</p></div>
         <div id="status" class="note" hidden><p></p></div>
+        <button id="confirm-deletion" type="button" hidden>Confirm deletion request</button>
       </section>
 
       <section aria-labelledby="details-title">
@@ -70,10 +72,10 @@
         <h3>Data that may be retained</h3>
         <p>Only information required by law, fraud prevention, payment accounting, or unresolved safety investigations may be retained. It is restricted, securely stored, and deleted when the retention requirement ends.</p>
         <h3>How long it takes</h3>
-        <p>After you confirm the request by email, support will process your account deletion within 7 days. A legally required retention item may take longer, and we will explain the reason.</p>
+        <p>For requests made in the app, your account is scheduled for automatic deletion after 15 days once you confirm. Website-only requests are handled by support within 7 days after confirmation. A legally required retention item may take longer, and we will explain the reason.</p>
       </section>
     </div>
-    <footer>For help with a deletion request, contact support@alliancematrimony.in.</footer>
+    <footer>For help with a deletion request, contact support@alliancematrimony.online.</footer>
   </main>
   <script>
     var functionUrl = 'https://dsvapacndcszdgmvyaub.supabase.co/functions/v1/account-deletion';
@@ -88,16 +90,30 @@
 
     var token = new URLSearchParams(window.location.search).get('token');
     if (token) {
-      showStatus('Verifying your deletion request...', false);
-      fetch(functionUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'confirm', token: token })
-      }).then(function (response) { return response.json().then(function (body) { return { ok: response.ok, body: body }; }); })
-        .then(function (result) {
-          showStatus(result.body.message || result.body.error || 'Unable to verify this link.', !result.ok);
-        })
-        .catch(function () { showStatus('Unable to contact the deletion service. Please try again later.', true); });
+      var confirmButton = document.getElementById('confirm-deletion');
+      confirmButton.hidden = false;
+      showStatus('To confirm your deletion request, press the button below.', false);
+      confirmButton.addEventListener('click', function () {
+        confirmButton.disabled = true;
+        fetch(functionUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'confirm', token: token })
+        }).then(function (response) { return response.json().then(function (body) { return { ok: response.ok, body: body }; }); })
+          .then(function (result) {
+            showStatus(result.body.message || result.body.error || 'Unable to verify this link.', !result.ok);
+            if (result.ok) {
+              confirmButton.hidden = true;
+              history.replaceState(null, '', window.location.pathname);
+            } else {
+              confirmButton.disabled = false;
+            }
+          })
+          .catch(function () {
+            showStatus('Unable to contact the deletion service. Please try again later.', true);
+            confirmButton.disabled = false;
+          });
+      });
     }
 
     document.getElementById('deletion-form').addEventListener('submit', function (event) {
