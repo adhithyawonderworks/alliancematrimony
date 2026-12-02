@@ -15,9 +15,10 @@ BEGIN
   INSERT INTO public.matrimony_profiles (user_id, first_name, last_name, phone)
     VALUES (member, marker, 'Member', '9876543210');
   INSERT INTO public.app_auth_events
-    (user_id, session_id, event_type, created_at, email, phone, city, region, country)
+    (user_id, session_id, event_type, created_at, email, phone, city, region, country, ip_address)
   SELECT member, gen_random_uuid(), 'login', start_at + interval '1 hour' + n * interval '1 second',
-    marker || '@example.test', '1111111111', 'Kochi', 'Kerala', 'IN'
+    marker || '@example.test', '1111111111', 'Kochi', 'Kerala', 'IN',
+    ('203.0.113.' || ((n % 2) + 1))::inet
   FROM generate_series(1, 102) n;
   INSERT INTO public.app_auth_events
     (user_id, session_id, event_type, created_at, email, phone)
@@ -35,11 +36,14 @@ BEGIN
   IF (result->>'total')::int <> 1 THEN RAISE EXCEPTION 'App signup and login must remain separate'; END IF;
   result := public.filtered_app_statistics(start_at, end_at, 0, 'login', marker, '', '1111111111', '');
   IF (result->>'total')::int <> 0 THEN RAISE EXCEPTION 'App filtering must use the displayed profile phone'; END IF;
+  result := public.filtered_app_statistics(start_at, end_at, 0, 'login', marker, '', '', '', '203.0.113.1');
+  IF (result->>'total')::int <> 51 THEN RAISE EXCEPTION 'App IP exclusion must omit the entered address'; END IF;
 
   INSERT INTO public.website_visit_events
-    (created_at, event_type, page_path, contact_name, contact_email, contact_phone, city, region, country)
+    (created_at, event_type, page_path, contact_name, contact_email, contact_phone, city, region, country, ip_address)
   SELECT start_at + interval '1 hour' + n * interval '1 second', 'membership_submission', '/membership.html',
-    marker || ' Member', marker || '@example.test', '9876543210', 'Kochi', 'Kerala', 'IN'
+    marker || ' Member', marker || '@example.test', '9876543210', 'Kochi', 'Kerala', 'IN',
+    ('198.51.100.' || ((n % 2) + 1))::inet
   FROM generate_series(1, 102) n;
   INSERT INTO public.website_visit_events (created_at, event_type, page_path, city)
     VALUES (start_at + interval '2 hours', 'visit', '/membership.html', marker);
@@ -53,5 +57,7 @@ BEGIN
   IF (result->>'membership_visits')::int <> 1 THEN RAISE EXCEPTION 'Membership visit count should respect filters'; END IF;
   result := public.filtered_website_statistics(start_at, end_at, 0, marker || '%', '', '', '');
   IF (result->>'total')::int <> 0 THEN RAISE EXCEPTION 'Filter wildcards must be treated as literal text'; END IF;
+  result := public.filtered_website_statistics(start_at, end_at, 0, marker, '', '', '', '198.51.100.1');
+  IF (result->>'total')::int <> 51 THEN RAISE EXCEPTION 'Website IP exclusion must omit the entered address'; END IF;
 END;
 $$;
