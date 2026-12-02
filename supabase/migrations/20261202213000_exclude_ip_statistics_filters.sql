@@ -18,7 +18,7 @@ AS $$
       AND strpos(lower(contact_email), lower(p_email)) > 0
       AND strpos(lower(contact_phone), lower(p_phone)) > 0
       AND strpos(lower(concat_ws(', ', NULLIF(city, ''), NULLIF(region, ''), NULLIF(country, ''))), lower(p_location)) > 0
-      AND (COALESCE(p_exclude_ip, '') = '' OR ip_address IS DISTINCT FROM p_exclude_ip)
+      AND (COALESCE(p_exclude_ip, '') = '' OR ip_address::TEXT IS DISTINCT FROM p_exclude_ip)
   ),
   page_rows AS (
     SELECT * FROM filtered ORDER BY created_at DESC, id DESC
@@ -57,7 +57,7 @@ AS $$
       AND strpos(lower(email), lower(p_email)) > 0
       AND strpos(lower(phone), lower(p_phone)) > 0
       AND strpos(lower(concat_ws(', ', NULLIF(city, ''), NULLIF(region, ''), NULLIF(country, ''))), lower(p_location)) > 0
-      AND (COALESCE(p_exclude_ip, '') = '' OR ip_address IS DISTINCT FROM p_exclude_ip)
+      AND (COALESCE(p_exclude_ip, '') = '' OR ip_address::TEXT IS DISTINCT FROM p_exclude_ip)
   ),
   page_rows AS (
     SELECT * FROM filtered ORDER BY created_at DESC, id DESC
