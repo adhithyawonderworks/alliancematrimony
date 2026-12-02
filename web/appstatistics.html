@@ -39,7 +39,15 @@
           <button id="show" type="button">Show statistics</button>
           <button id="signout" type="button">Sign out</button>
         </div>
-        <p>Events are recorded from the new app release. Location is approximate and shown only when provided by the hosting service. Profile names appear after they are saved.</p>
+        <form id="filters">
+          <label>Name <input id="filter-name" maxlength="100" autocomplete="off" /></label>
+          <label>Email <input id="filter-email" maxlength="100" autocomplete="off" /></label>
+          <label>Phone number <input id="filter-phone" maxlength="100" autocomplete="off" /></label>
+          <label>Location <input id="filter-location" maxlength="100" autocomplete="off" /></label>
+          <button type="submit">Apply filters</button>
+          <button id="clear-filters" type="button">Clear filters</button>
+        </form>
+        <p>Filters match partial text, ignoring case. Events are recorded from the new app release. Location is approximate and shown only when provided by the hosting service. Profile names appear after they are saved.</p>
         <section>
           <h2>Signups</h2>
           <p id="signup-count"></p>
@@ -60,10 +68,11 @@
       var token = '', pages = { signup:0, login:0 }, totals = { signup:0, login:0 }, version = 0;
       var dateInput = document.getElementById('date'), statusText = document.getElementById('status');
       dateInput.value = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Kolkata', year:'numeric', month:'2-digit', day:'2-digit' }).format(new Date());
+      var activeDate = dateInput.value, activeFilters = { name:'', email:'', phone:'', location:'' };
       async function load(type, requestVersion) {
         var result = await fetch(base + '/functions/v1/app-statistics', {
           method:'POST', headers:{ 'Content-Type':'application/json', apikey:anonKey, Authorization:'Bearer ' + token },
-          body:JSON.stringify({ action:'statistics', date:dateInput.value, type:type, page:pages[type] })
+          body:JSON.stringify({ action:'statistics', date:activeDate, type:type, page:pages[type], filters:activeFilters })
         });
         var data = await result.json();
         if (!result.ok) throw new Error(data.error || 'Unable to load statistics.');
@@ -113,13 +122,28 @@
         } catch (error) { token = ''; statusText.textContent = error.message || 'Unable to sign in.'; }
       });
       function show() { refresh().catch(function () {}); }
-      document.getElementById('show').addEventListener('click', function () { pages = { signup:0, login:0 }; show(); });
+      function applyFilters() {
+        activeDate = dateInput.value;
+        ['name','email','phone','location'].forEach(function (key) {
+          activeFilters[key] = document.getElementById('filter-' + key).value.trim();
+        });
+        pages = { signup:0, login:0 };
+        show();
+      }
+      document.getElementById('show').addEventListener('click', applyFilters);
+      document.getElementById('filters').addEventListener('submit', function (event) { event.preventDefault(); applyFilters(); });
+      document.getElementById('clear-filters').addEventListener('click', function () {
+        ['name','email','phone','location'].forEach(function (key) { document.getElementById('filter-' + key).value = ''; });
+        applyFilters();
+      });
       ['signup','login'].forEach(function (type) {
         document.getElementById(type + '-previous').addEventListener('click', function () { if (pages[type] > 0) { pages[type]--; show(); } });
         document.getElementById(type + '-next').addEventListener('click', function () { if ((pages[type] + 1) * 100 < totals[type]) { pages[type]++; show(); } });
       });
       document.getElementById('signout').addEventListener('click', function () {
         version++; token = ''; pages = { signup:0, login:0 };
+        activeFilters = { name:'', email:'', phone:'', location:'' };
+        ['name','email','phone','location'].forEach(function (key) { document.getElementById('filter-' + key).value = ''; });
         ['signup','login'].forEach(function (type) { document.getElementById(type + '-events').replaceChildren(); });
         document.getElementById('dashboard').hidden = true;
         document.getElementById('login').hidden = false;
