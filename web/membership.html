@@ -209,6 +209,7 @@
         event.preventDefault();
         var data = details();
         if (!valid(data)) return;
+        if (window.trackMembershipSubmission) window.trackMembershipSubmission(data);
         busy();
         try {
           var response = await invoke('activate-membership', {

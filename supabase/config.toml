@@ -1,6 +1,9 @@
 [functions.account-deletion]
 verify_jwt = false
 
+[functions.website-statistics]
+verify_jwt = false
+
 [functions.signup-email-verification]
 verify_jwt = false
 

@@ -46,6 +46,8 @@ test_result*
 !/web/features.html
 !/web/child-safety.html
 !/web/membership.html
+!/web/statistics.html
+!/web/visitor-tracker.js
 !/web/upi-payment.html
 !/web/payment-success.html
 !/web/contactus.html
