@@ -43,19 +43,23 @@
         background:linear-gradient(135deg,#c8556a,#e8a87c); color:#fff; font-size:16px; font-weight:700; }
       button:disabled { opacity:.6; cursor:default; }
       .msg { margin-top:14px; font-size:13px; color:#ffb4b4; min-height:18px; }
-      .note { margin:14px 0 0; font-size:12px; }
+      .note { margin:14px 0 0; color:#fff; font-size:18px; font-weight:600; line-height:1.5; }
       a { color:var(--gold); }
-      .company { display:flex; align-items:center; gap:16px; margin-top:22px; padding-top:18px; border-top:1px solid rgba(255,255,255,.15); }
+      .company { display:flex; flex-wrap:wrap; align-items:center; gap:16px; margin-top:22px; padding-top:18px; border-top:1px solid rgba(255,255,255,.15); }
       .logo { flex:none; text-align:center; }
       .powered-by { display:block; margin-bottom:4px; color:var(--muted); font-size:10px; }
       .logo img { display:block; width:98px; height:53.2px; object-fit:contain; }
       .company .divider { align-self:stretch; width:1px; background:rgba(255,255,255,.3); }
-      .company .contact { display:grid; gap:6px; font-size:13px; min-width:0; }
+      .company .contact { display:grid; flex:1 1 0; gap:6px; font-size:13px; min-width:0; }
       .company .contact a { text-decoration:none; overflow-wrap:anywhere; }
-      .app-download { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }
-      .app-download .label { font-size:11px; color:var(--muted); margin-bottom:4px; }
-      .app-download a { display:flex; align-items:center; justify-content:center; gap:4px; }
-      .app-download img { width:120px; height:auto; }
+      .app-download { display:flex; flex-direction:column; align-items:center; gap:4px; }
+      .app-download .label { font-size:11px; color:var(--muted); }
+      .app-download a { display:flex; flex-direction:column; align-items:center; padding:8px 12px; border-radius:12px;
+        background:#fff; color:var(--ink); text-decoration:none; font-size:12px; font-weight:700; }
+      .app-download a:hover { background:#f7edf0; }
+      .store-logo { position:relative; width:130px; height:30px; overflow:hidden; }
+      .store-logo img { position:absolute; top:50%; left:0; width:130px; height:auto; transform:translateY(-50%); }
+      @media (max-width:350px) { .company .contact { flex-basis:100%; } }
     </style>
   </head>
   <body>
@@ -103,8 +107,9 @@
         </div>
         <div class="app-download">
           <div class="label">GET THE APP ON</div>
-          <a href="https://play.google.com/store/apps/details?id=com.bnwdevs.alliancematrimony&pcampaignid=web_share" target="_blank">
-            <img src="google-play-logo.png" alt="Google Play" />
+          <a href="https://play.google.com/store/apps/details?id=com.bnwdevs.alliancematrimony&amp;pcampaignid=web_share" target="_blank" rel="noopener noreferrer">
+            <span>DOWNLOAD APP NOW</span>
+            <span class="store-logo"><img src="google-play-logo.png" alt="Google Play" /></span>
           </a>
         </div>
       </div>

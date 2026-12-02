@@ -21,7 +21,7 @@
       h1 { margin:0 0 24px; font-family:Georgia,serif; font-weight:500; font-size:28px; }
       .message { margin:0 0 32px; padding:20px; border-radius:16px;
         background:linear-gradient(135deg, rgba(200,85,106,.35), rgba(232,168,124,.2)); border:1px solid rgba(245,215,110,.35); }
-      .message p { color:#fff; line-height:1.8; font-size:18px; font-weight:500; margin:0; }
+      .message p { color:#fff; line-height:1.5; font-size:22px; font-weight:600; margin:0; }
       .qr-section { margin:32px 0; }
       .qr-label { color:var(--muted); font-size:16px; margin-bottom:20px; }
       #upi-qr { max-width:280px; width:100%; border-radius:12px; border:3px solid rgba(245,215,110,.35); }
@@ -36,6 +36,13 @@
       .company .divider { align-self:stretch; width:1px; background:rgba(255,255,255,.3); min-height:40px; }
       .company .contact { display:grid; gap:6px; font-size:13px; min-width:0; }
       .company .contact a { color:var(--gold); text-decoration:none; }
+      .app-download { display:flex; flex-direction:column; align-items:center; gap:4px; }
+      .app-download .label { font-size:11px; color:var(--muted); }
+      .app-download a { display:flex; flex-direction:column; align-items:center; padding:8px 12px; border-radius:12px;
+        background:#fff; color:var(--ink); text-decoration:none; font-size:12px; font-weight:700; }
+      .app-download a:hover { background:#f7edf0; }
+      .store-logo { position:relative; width:130px; height:30px; overflow:hidden; }
+      .store-logo img { position:absolute; top:50%; left:0; width:130px; height:auto; transform:translateY(-50%); }
     </style>
   </head>
   <body>
@@ -71,6 +78,13 @@
           <a href="mailto:support@alliancematrimony.online">support@alliancematrimony.online</a>
           <div style="font-size:11px; color:var(--muted); margin-top:8px; margin-bottom:4px;">WhatsApp us @</div>
           <a href="https://wa.me/917899873947" target="_blank">7899873947</a>
+        </div>
+        <div class="app-download">
+          <div class="label">GET THE APP ON</div>
+          <a href="https://play.google.com/store/apps/details?id=com.bnwdevs.alliancematrimony&amp;pcampaignid=web_share" target="_blank" rel="noopener noreferrer">
+            <span>DOWNLOAD APP NOW</span>
+            <span class="store-logo"><img src="google-play-logo.png" alt="Google Play" /></span>
+          </a>
         </div>
       </div>
     </main>
