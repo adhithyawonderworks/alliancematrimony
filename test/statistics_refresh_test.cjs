@@ -33,7 +33,7 @@ for (const kind of ['website', 'app']) {
     const flush = () => new Promise(resolve => setImmediate(resolve));
     await element('login').listeners.submit({ preventDefault() {} });
     element('date').value = '2026-12-01';
-    element('filter-name').value = 'Alice';
+    element('filter-exclude-ip').value = '203.0.113.10';
     element('filters').listeners.submit({ preventDefault() {} });
     await flush();
     element(kind === 'website' ? 'next' : 'signup-next').listeners.click();
@@ -44,7 +44,7 @@ for (const kind of ['website', 'app']) {
     await flush();
     const refreshed = calls.slice(before);
     assert.equal(refreshed.length, kind === 'website' ? 1 : 2);
-    assert.ok(refreshed.every(row => row.date === '2026-12-01' && row.filters.name === 'Alice'));
+    assert.ok(refreshed.every(row => row.date === '2026-12-01' && row.filters.excludeIp === '203.0.113.10'));
     assert.equal(refreshed.find(row => kind === 'website' || row.type === 'signup').page, 1);
     if (kind === 'app') assert.equal(refreshed.find(row => row.type === 'login').page, 0);
     assert.match(element(kind === 'website' ? 'summary' : 'signup-count').textContent, /102/);
