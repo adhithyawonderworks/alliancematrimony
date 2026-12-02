@@ -1,4 +1,5 @@
 name: Deploy Alliance Matrimony website
+# Refreshes the public website and statistics pages on main-branch changes.
 
 on:
   push:
