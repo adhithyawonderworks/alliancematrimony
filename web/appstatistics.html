@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>App Statistics | Alliance Matrimony</title>
+    <link rel="stylesheet" href="site.css" />
+    <style>
+      main { max-width:1100px; padding-top:48px; padding-bottom:60px; }
+      h1 { font-size:42px; }
+      form, .controls { display:flex; flex-wrap:wrap; gap:12px; align-items:end; margin:24px 0; }
+      label { display:grid; gap:6px; font-size:14px; font-weight:600; }
+      input { padding:10px; border:1px solid #bcaeb6; border-radius:5px; font:inherit; }
+      button { padding:11px 16px; border:0; border-radius:5px; background:var(--berry); color:white; cursor:pointer; font:inherit; }
+      button:disabled { opacity:.5; cursor:default; }
+      .table-wrap { overflow:auto; }
+      table { width:100%; border-collapse:collapse; font-size:14px; }
+      th, td { padding:10px; border-bottom:1px solid var(--line); text-align:left; overflow-wrap:anywhere; }
+      th { white-space:nowrap; }
+      #status { color:var(--berry); }
+      [hidden] { display:none !important; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a href="/">Alliance Matrimony</a>
+      <h1>App statistics</h1>
+      <p>Private administrator access. Dates and times are shown in India time.</p>
+      <form id="login">
+        <label>Email <input id="email" type="email" autocomplete="username" required /></label>
+        <label>Password <input id="password" type="password" autocomplete="current-password" required /></label>
+        <button type="submit">Sign in</button>
+      </form>
+      <p id="status" role="status"></p>
+      <section id="dashboard" hidden>
+        <div class="controls">
+          <label>Select date <input id="date" type="date" required /></label>
+          <button id="show" type="button">Show statistics</button>
+          <button id="signout" type="button">Sign out</button>
+        </div>
+        <p>Events are recorded from the new app release. Location is approximate and shown only when provided by the hosting service. Profile names appear after they are saved.</p>
+        <section>
+          <h2>Signups</h2>
+          <p id="signup-count"></p>
+          <div class="table-wrap"><table><thead><tr><th>Time</th><th>Name</th><th>Email</th><th>Phone</th><th>IP address</th><th>Location</th></tr></thead><tbody id="signup-events"></tbody></table></div>
+          <div class="controls"><button id="signup-previous" type="button">Previous</button><span id="signup-page"></span><button id="signup-next" type="button">Next</button></div>
+        </section>
+        <section>
+          <h2>Logins</h2>
+          <p id="login-count"></p>
+          <div class="table-wrap"><table><thead><tr><th>Time</th><th>Name</th><th>Email</th><th>Phone</th><th>IP address</th><th>Location</th></tr></thead><tbody id="login-events"></tbody></table></div>
+          <div class="controls"><button id="login-previous" type="button">Previous</button><span id="login-page"></span><button id="login-next" type="button">Next</button></div>
+        </section>
+      </section>
+    </main>
+    <script>
+      var base = 'https://dsvapacndcszdgmvyaub.supabase.co';
+      var anonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRzdmFwYWNuZGNzemRnbXZ5YXViIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyMTQ3NDksImV4cCI6MjA5OTc5MDc0OX0.fDpPlp9nmdtgbkdADlx-9pALvZxDIftKlwYkxvSHSxA';
+      var token = '', pages = { signup:0, login:0 }, totals = { signup:0, login:0 }, version = 0;
+      var dateInput = document.getElementById('date'), statusText = document.getElementById('status');
+      dateInput.value = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Kolkata', year:'numeric', month:'2-digit', day:'2-digit' }).format(new Date());
+      async function load(type, requestVersion) {
+        var result = await fetch(base + '/functions/v1/app-statistics', {
+          method:'POST', headers:{ 'Content-Type':'application/json', apikey:anonKey, Authorization:'Bearer ' + token },
+          body:JSON.stringify({ action:'statistics', date:dateInput.value, type:type, page:pages[type] })
+        });
+        var data = await result.json();
+        if (!result.ok) throw new Error(data.error || 'Unable to load statistics.');
+        if (requestVersion !== version) return;
+        totals[type] = data.total;
+        var rows = document.getElementById(type + '-events');
+        rows.replaceChildren();
+        data.events.forEach(function (event) {
+          var row = document.createElement('tr');
+          [new Date(event.created_at).toLocaleTimeString('en-IN', { timeZone:'Asia/Kolkata' }),
+            event.name || 'Unavailable', event.email || 'Unavailable', event.phone || 'Unavailable',
+            event.ip_address || 'Unavailable', [event.city, event.region, event.country].filter(Boolean).join(', ') || 'Unavailable'
+          ].forEach(function (value) { var cell = document.createElement('td'); cell.textContent = value; row.appendChild(cell); });
+          rows.appendChild(row);
+        });
+        document.getElementById(type + '-count').textContent = data.total + ' ' + type + (data.total === 1 ? '' : 's');
+        document.getElementById(type + '-page').textContent = 'Page ' + (pages[type] + 1);
+        document.getElementById(type + '-previous').disabled = pages[type] === 0;
+        document.getElementById(type + '-next').disabled = (pages[type] + 1) * 100 >= totals[type];
+      }
+      async function refresh() {
+        var requestVersion = ++version;
+        statusText.textContent = 'Loading statistics...';
+        try {
+          await Promise.all(['signup','login'].map(function (type) { return load(type, requestVersion); }));
+          if (requestVersion === version) statusText.textContent = '';
+        } catch (error) {
+          if (requestVersion === version) statusText.textContent = error.message || 'Unable to load statistics.';
+          throw error;
+        }
+      }
+      document.getElementById('login').addEventListener('submit', async function (event) {
+        event.preventDefault();
+        statusText.textContent = 'Signing in...';
+        try {
+          var result = await fetch(base + '/auth/v1/token?grant_type=password', {
+            method:'POST', headers:{ 'Content-Type':'application/json', apikey:anonKey },
+            body:JSON.stringify({ email:document.getElementById('email').value.trim(), password:document.getElementById('password').value })
+          });
+          var data = await result.json();
+          document.getElementById('password').value = '';
+          if (!result.ok || !data.access_token) throw new Error(data.error_description || data.msg || 'Sign-in failed.');
+          token = data.access_token;
+          await refresh();
+          document.getElementById('login').hidden = true;
+          document.getElementById('dashboard').hidden = false;
+        } catch (error) { token = ''; statusText.textContent = error.message || 'Unable to sign in.'; }
+      });
+      function show() { refresh().catch(function () {}); }
+      document.getElementById('show').addEventListener('click', function () { pages = { signup:0, login:0 }; show(); });
+      ['signup','login'].forEach(function (type) {
+        document.getElementById(type + '-previous').addEventListener('click', function () { if (pages[type] > 0) { pages[type]--; show(); } });
+        document.getElementById(type + '-next').addEventListener('click', function () { if ((pages[type] + 1) * 100 < totals[type]) { pages[type]++; show(); } });
+      });
+      document.getElementById('signout').addEventListener('click', function () {
+        version++; token = ''; pages = { signup:0, login:0 };
+        ['signup','login'].forEach(function (type) { document.getElementById(type + '-events').replaceChildren(); });
+        document.getElementById('dashboard').hidden = true;
+        document.getElementById('login').hidden = false;
+        statusText.textContent = 'Signed out.';
+      });
+    </script>
+  </body>
+</html>
