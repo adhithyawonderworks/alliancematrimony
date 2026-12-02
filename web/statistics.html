@@ -37,6 +37,7 @@
         <div class="controls">
           <label>Select date <input id="date" type="date" required /></label>
           <button id="show" type="button">Show statistics</button>
+          <button id="refresh" type="button">Refresh</button>
           <button id="signout" type="button">Sign out</button>
         </div>
         <form id="filters">
@@ -149,6 +150,7 @@
         refresh();
       }
       document.getElementById('show').addEventListener('click', applyFilters);
+      document.getElementById('refresh').addEventListener('click', refresh);
       document.getElementById('filters').addEventListener('submit', function (event) { event.preventDefault(); applyFilters(); });
       document.getElementById('clear-filters').addEventListener('click', function () {
         ['name','email','phone','location'].forEach(function (key) { document.getElementById('filter-' + key).value = ''; });
