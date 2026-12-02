@@ -43,6 +43,7 @@
         <form id="filters">
           <label>Exclude IP address <input id="filter-exclude-ip" maxlength="100" autocomplete="off" placeholder="Example: 203.0.113.10" /></label>
           <button type="submit">Apply filters</button>
+          <button id="open-filter-results" type="button">Open search in new tab</button>
           <button id="clear-filters" type="button">Clear filters</button>
         </form>
         <p>Enter an IP address to hide all records from that address. Events are recorded from the new app release. Location is approximate and shown only when provided by the hosting service. Profile names appear after they are saved.</p>
@@ -65,8 +66,14 @@
       var anonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRzdmFwYWNuZGNzemRnbXZ5YXViIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyMTQ3NDksImV4cCI6MjA5OTc5MDc0OX0.fDpPlp9nmdtgbkdADlx-9pALvZxDIftKlwYkxvSHSxA';
       var token = '', pages = { signup:0, login:0 }, totals = { signup:0, login:0 }, version = 0;
       var dateInput = document.getElementById('date'), statusText = document.getElementById('status');
-      dateInput.value = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Kolkata', year:'numeric', month:'2-digit', day:'2-digit' }).format(new Date());
+      var query = new URLSearchParams(window.location.search);
+      var requestedDate = query.get('date');
+      dateInput.value = /^\d{4}-\d{2}-\d{2}$/.test(requestedDate || '') ? requestedDate :
+        new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Kolkata', year:'numeric', month:'2-digit', day:'2-digit' }).format(new Date());
       var activeDate = dateInput.value, activeFilters = { excludeIp:'' };
+      var requestedExcludeIp = (query.get('exclude_ip') || '').trim().slice(0, 100);
+      document.getElementById('filter-exclude-ip').value = requestedExcludeIp;
+      activeFilters.excludeIp = requestedExcludeIp;
       async function load(type, requestVersion) {
         var result = await fetch(base + '/functions/v1/app-statistics', {
           method:'POST', headers:{ 'Content-Type':'application/json', apikey:anonKey, Authorization:'Bearer ' + token },
@@ -126,9 +133,19 @@
         pages = { signup:0, login:0 };
         show();
       }
+      function openFilterResults() {
+        activeDate = dateInput.value;
+        activeFilters.excludeIp = document.getElementById('filter-exclude-ip').value.trim();
+        var results = new URL(window.location.pathname, window.location.origin);
+        results.searchParams.set('date', activeDate);
+        if (activeFilters.excludeIp) results.searchParams.set('exclude_ip', activeFilters.excludeIp);
+        var opened = window.open(results.toString(), '_blank');
+        if (opened) opened.opener = null;
+      }
       document.getElementById('show').addEventListener('click', applyFilters);
       document.getElementById('refresh').addEventListener('click', show);
       document.getElementById('filters').addEventListener('submit', function (event) { event.preventDefault(); applyFilters(); });
+      document.getElementById('open-filter-results').addEventListener('click', openFilterResults);
       document.getElementById('clear-filters').addEventListener('click', function () {
         document.getElementById('filter-exclude-ip').value = '';
         applyFilters();

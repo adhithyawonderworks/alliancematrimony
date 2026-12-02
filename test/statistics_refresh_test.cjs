@@ -23,6 +23,9 @@ for (const kind of ['website', 'app']) {
     vm.runInNewContext(script, {
       document: { getElementById: element },
       Intl, Date,
+      URLSearchParams,
+      URL,
+      window: { location: { search:'', pathname: kind === 'website' ? '/statistics.html' : '/appstatistics.html', origin:'https://www.alliancematrimony.online' }, open() { return null; } },
       fetch: async (url, options) => {
         if (url.includes('/auth/v1/')) return { ok: true, json: async () => ({ access_token: 'test' }) };
         calls.push(JSON.parse(options.body));

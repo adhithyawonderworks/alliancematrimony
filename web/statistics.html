@@ -43,6 +43,7 @@
         <form id="filters">
           <label>Exclude IP address <input id="filter-exclude-ip" maxlength="100" autocomplete="off" placeholder="Example: 203.0.113.10" /></label>
           <button type="submit">Apply filters</button>
+          <button id="open-filter-results" type="button">Open search in new tab</button>
           <button id="clear-filters" type="button">Clear filters</button>
         </form>
         <p id="summary"></p>
@@ -69,9 +70,15 @@
       var version = 0;
       var dateInput = document.getElementById('date');
       var statusText = document.getElementById('status');
-      dateInput.value = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Kolkata', year:'numeric', month:'2-digit', day:'2-digit' }).format(new Date());
+      var query = new URLSearchParams(window.location.search);
+      var requestedDate = query.get('date');
+      dateInput.value = /^\d{4}-\d{2}-\d{2}$/.test(requestedDate || '') ? requestedDate :
+        new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Kolkata', year:'numeric', month:'2-digit', day:'2-digit' }).format(new Date());
       var activeDate = dateInput.value;
       var activeFilters = { excludeIp:'' };
+      var requestedExcludeIp = (query.get('exclude_ip') || '').trim().slice(0, 100);
+      document.getElementById('filter-exclude-ip').value = requestedExcludeIp;
+      activeFilters.excludeIp = requestedExcludeIp;
 
       async function load() {
         var requestVersion = ++version;
@@ -144,9 +151,19 @@
         page = 0;
         refresh();
       }
+      function openFilterResults() {
+        activeDate = dateInput.value;
+        activeFilters.excludeIp = document.getElementById('filter-exclude-ip').value.trim();
+        var results = new URL(window.location.pathname, window.location.origin);
+        results.searchParams.set('date', activeDate);
+        if (activeFilters.excludeIp) results.searchParams.set('exclude_ip', activeFilters.excludeIp);
+        var opened = window.open(results.toString(), '_blank');
+        if (opened) opened.opener = null;
+      }
       document.getElementById('show').addEventListener('click', applyFilters);
       document.getElementById('refresh').addEventListener('click', refresh);
       document.getElementById('filters').addEventListener('submit', function (event) { event.preventDefault(); applyFilters(); });
+      document.getElementById('open-filter-results').addEventListener('click', openFilterResults);
       document.getElementById('clear-filters').addEventListener('click', function () {
         document.getElementById('filter-exclude-ip').value = '';
         applyFilters();
