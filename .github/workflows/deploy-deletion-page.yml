@@ -17,6 +17,7 @@ on:
       - 'web/admin-recover.html'
       - 'web/password-recovery.html'
       - 'web/membership.html'
+      - 'web/membershipnew.html'
       - 'web/statistics.html'
       - 'web/appstatistics.html'
       - 'web/visitor-tracker.js'
@@ -70,6 +71,7 @@ jobs:
           cp web/refunds.html _site/refunds.html
           cp web/child-safety.html _site/child-safety.html
           cp web/membership.html _site/membership.html
+          cp web/membershipnew.html _site/membershipnew.html
           cp web/statistics.html _site/statistics.html
           cp web/appstatistics.html _site/appstatistics.html
           cp web/visitor-tracker.js _site/visitor-tracker.js
