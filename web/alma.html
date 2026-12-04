@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Account Statistics | Alliance Matrimony</title>
+    <link rel="stylesheet" href="site.css" />
+    <style>
+      main { max-width:1100px; padding-top:48px; padding-bottom:60px; }
+      form, .controls { display:flex; flex-wrap:wrap; gap:12px; align-items:end; margin:24px 0; }
+      label { display:grid; gap:6px; font-size:14px; font-weight:600; }
+      input { padding:10px; border:1px solid #bcaeb6; border-radius:5px; font:inherit; }
+      button { padding:11px 16px; border:0; border-radius:5px; background:var(--berry); color:white; cursor:pointer; font:inherit; }
+      .cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:16px; }
+      .card { padding:20px; border:1px solid var(--line); border-radius:8px; background:white; }
+      .card h2 { font-size:16px; margin:0 0 12px; }
+      .card p { font-size:30px; font-weight:700; color:var(--berry); margin:0; }
+      #status { color:var(--berry); }
+      [hidden] { display:none !important; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a href="/">Alliance Matrimony</a>
+      <h1>Account statistics</h1>
+      <p>Private administrator access. Today is based on India time.</p>
+      <form id="login">
+        <label>Email <input id="email" type="email" autocomplete="username" required /></label>
+        <label>Password <input id="password" type="password" autocomplete="current-password" required /></label>
+        <button type="submit">Sign in</button>
+      </form>
+      <p id="status" role="status"></p>
+      <section id="dashboard" hidden>
+        <div class="controls">
+          <button id="refresh" type="button">Refresh</button>
+          <button id="signout" type="button">Sign out</button>
+        </div>
+        <div class="cards">
+          <article class="card"><h2>Total registered accounts</h2><p id="total_accounts"></p></article>
+          <article class="card"><h2>Male profiles</h2><p id="male_accounts"></p></article>
+          <article class="card"><h2>Female profiles</h2><p id="female_accounts"></p></article>
+          <article class="card"><h2>Male divorced profiles</h2><p id="male_divorced"></p></article>
+          <article class="card"><h2>Female divorced profiles</h2><p id="female_divorced"></p></article>
+          <article class="card"><h2>Unique users logged in today</h2><p id="logins_today"></p></article>
+          <article class="card"><h2>Active paid accounts</h2><p id="paid_accounts"></p></article>
+          <article class="card"><h2>Female profiles opted for free premium</h2><p id="female_free_accounts"></p></article>
+        </div>
+        <p>Registered accounts include users without a profile. Logins reflect recorded app login events. Free premium selections include expired accounts; active paid accounts exclude free premium.</p>
+      </section>
+    </main>
+    <script>
+      var base = 'https://dsvapacndcszdgmvyaub.supabase.co';
+      var anonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRzdmFwYWNuZGNzemRnbXZ5YXViIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyMTQ3NDksImV4cCI6MjA5OTc5MDc0OX0.fDpPlp9nmdtgbkdADlx-9pALvZxDIftKlwYkxvSHSxA';
+      var token = '', version = 0;
+      var fields = ['total_accounts', 'male_accounts', 'female_accounts', 'male_divorced',
+        'female_divorced', 'logins_today', 'paid_accounts', 'female_free_accounts'];
+      var statusText = document.getElementById('status');
+      async function refresh() {
+        var requestVersion = ++version;
+        statusText.textContent = 'Loading statistics...';
+        try {
+          var result = await fetch(base + '/functions/v1/app-statistics', {
+            method:'POST', headers:{ 'Content-Type':'application/json', apikey:anonKey, Authorization:'Bearer ' + token },
+            body:JSON.stringify({ action:'account_summary' })
+          });
+          var data = await result.json();
+          if (!result.ok) throw new Error(data.error || 'Unable to load statistics.');
+          if (!fields.every(function (field) { return Number.isSafeInteger(data[field]) && data[field] >= 0; })) {
+            throw new Error('Invalid statistics response.');
+          }
+          if (requestVersion !== version) return;
+          fields.forEach(function (field) { document.getElementById(field).textContent = data[field].toLocaleString('en-IN'); });
+          statusText.textContent = '';
+        } catch (error) {
+          if (requestVersion === version) statusText.textContent = error.message || 'Unable to load statistics.';
+          throw error;
+        }
+      }
+      document.getElementById('login').addEventListener('submit', async function (event) {
+        event.preventDefault();
+        statusText.textContent = 'Signing in...';
+        try {
+          var result = await fetch(base + '/auth/v1/token?grant_type=password', {
+            method:'POST', headers:{ 'Content-Type':'application/json', apikey:anonKey },
+            body:JSON.stringify({ email:document.getElementById('email').value.trim(), password:document.getElementById('password').value })
+          });
+          var data = await result.json();
+          if (!result.ok || !data.access_token) throw new Error(data.error_description || data.msg || 'Sign-in failed.');
+          token = data.access_token;
+          await refresh();
+          document.getElementById('login').hidden = true;
+          document.getElementById('dashboard').hidden = false;
+        } catch (error) { token = ''; statusText.textContent = error.message || 'Unable to sign in.'; }
+        finally { document.getElementById('password').value = ''; }
+      });
+      document.getElementById('refresh').addEventListener('click', function () { refresh().catch(function () {}); });
+      document.getElementById('signout').addEventListener('click', function () {
+        version++; token = '';
+        fields.forEach(function (field) { document.getElementById(field).textContent = ''; });
+        document.getElementById('dashboard').hidden = true;
+        document.getElementById('login').hidden = false;
+        statusText.textContent = 'Signed out.';
+      });
+    </script>
+  </body>
+</html>

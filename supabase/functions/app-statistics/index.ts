@@ -70,12 +70,20 @@ Deno.serve(async (request) => {
       return reply(origin, { recorded: true });
     }
 
-    if (body.action !== 'statistics') return reply(origin, { error: 'Unknown action' }, 400);
+    if (body.action !== 'statistics' && body.action !== 'account_summary') {
+      return reply(origin, { error: 'Unknown action' }, 400);
+    }
     if (!origin || !auth.user.email_confirmed_at) return reply(origin, { error: 'Administrator access required' }, 403);
     const { data: allowed, error: allowedError } = await admin.from('website_statistics_admins')
       .select('user_id').eq('user_id', auth.user.id).maybeSingle();
     if (allowedError) throw allowedError;
     if (!allowed) return reply(origin, { error: 'Administrator access required' }, 403);
+    if (body.action === 'account_summary') {
+      const { data, error } = await admin.rpc('alma_account_statistics');
+      if (error) throw error;
+      if (!data) throw new Error('Account statistics returned no data');
+      return reply(origin, data);
+    }
     const { date, page, type } = body;
     const filters = statisticsFilters(body.filters);
     if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
