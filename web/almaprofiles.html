@@ -140,7 +140,7 @@
           email: byId('email').value.trim(), password: byId('password').value
         });
         if (error) throw error;
-        await gateway('/users?page=1&pageSize=1');
+        await gateway('/profile-search?page=1&pageSize=1');
         byId('password').value = '';
         byId('login-panel').hidden = true;
         byId('search-panel').hidden = false;
@@ -169,7 +169,7 @@
       setStatus('Searching...');
       try {
         const params = new URLSearchParams({ search: activeSearch, page: String(page), pageSize: String(pageSize) });
-        const data = await gateway('/users?' + params);
+        const data = await gateway('/profile-search?' + params);
         if (request !== generation) return;
         for (const user of data.users) {
           const row = document.createElement('div');
@@ -205,7 +205,7 @@
       byId('details').hidden = true;
       setStatus('Loading profile...');
       try {
-        const data = await gateway('/users/' + encodeURIComponent(userId));
+        const data = await gateway('/profile-search/' + encodeURIComponent(userId));
         if (request !== generation) return;
         for (const [key, value] of Object.entries(data.profile)) {
           const term = document.createElement('dt');

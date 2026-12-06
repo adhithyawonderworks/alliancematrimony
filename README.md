@@ -192,8 +192,10 @@ The repository includes `.github/workflows/deploy-deletion-page.yml`. Push chang
 /almaprofiles.html        Administrator profile search
 ```
 
-The profile search page requires an account with the server-controlled
-`app_metadata.admin` claim. Deploy the updated `admin-gateway` function with
+The profile search page accepts administrators with the server-controlled
+`app_metadata.admin` claim, or confirmed accounts in `website_statistics_admins`.
+Statistics administrators can only access the read-only profile search routes.
+Deploy the updated `admin-gateway` function with
 `supabase functions deploy admin-gateway --no-verify-jwt`. The page displays
 every column in `matrimony_profiles`; related activity and verification
 documents are not part of the profile row.

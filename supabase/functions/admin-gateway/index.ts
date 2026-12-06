@@ -5,6 +5,7 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-admin-api-key',
   'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
   'Content-Type': 'application/json',
+  'Cache-Control': 'no-store',
 };
 
 const json = (body: unknown, status = 200) =>
@@ -31,9 +32,7 @@ const ADMIN_EDITABLE_FIELDS = [
   'referral_credits',
 ] as const;
 
-/// Gateway for the admin application. Phone clients authenticate with a
-/// Supabase access token and require the server-controlled app_metadata.admin
-/// claim. The static key remains available only for trusted server clients.
+/// The profile-search routes also allow confirmed statistics administrators.
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
@@ -43,25 +42,46 @@ Deno.serve(async (request) => {
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
   const admin = createClient(supabaseUrl, serviceRoleKey);
 
-  const hasTrustedServerKey = Boolean(adminApiKey && providedKey === adminApiKey);
-  if (!hasTrustedServerKey) {
-    const authorization = request.headers.get('authorization') ?? '';
-    const accessToken = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
-    if (!accessToken) return json({ error: 'Unauthorized' }, 401);
-
-    const { data, error } = await admin.auth.getUser(accessToken);
-    if (error || data.user?.app_metadata?.admin !== true) {
-      return json({ error: 'Admin access required' }, 403);
-    }
-  }
-
   const url = new URL(request.url);
-  // Path looks like /admin-gateway/users or /admin-gateway/users/<id>
   const segments = url.pathname.replace(/^\/+|\/+$/g, '').split('/').slice(1);
   const resource = segments[0] ?? '';
   const resourceId = segments[1];
+  const isProfileSearch = resource === 'profile-search' &&
+    segments.length <= 2 && request.method === 'GET';
 
   try {
+    const hasTrustedServerKey = Boolean(adminApiKey && providedKey === adminApiKey);
+    if (!hasTrustedServerKey) {
+      const authorization = request.headers.get('authorization') ?? '';
+      const accessToken = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
+      if (!accessToken) return json({ error: 'Unauthorized' }, 401);
+
+      const { data, error } = await admin.auth.getUser(accessToken);
+      if (error || !data.user) {
+        return json({ error: 'Admin access required' }, 403);
+      }
+      if (data.user.app_metadata?.admin !== true) {
+        const origin = request.headers.get('origin') ?? '';
+        if (!isProfileSearch || !data.user.email_confirmed_at ||
+            !['https://www.alliancematrimony.online', 'https://alliancematrimony.online'].includes(origin)) {
+          return json({ error: 'Admin access required' }, 403);
+        }
+        const { data: allowed, error: allowedError } = await admin
+          .from('website_statistics_admins')
+          .select('user_id')
+          .eq('user_id', data.user.id)
+          .maybeSingle();
+        if (allowedError) throw allowedError;
+        if (!allowed) return json({ error: 'Admin access required' }, 403);
+      }
+    }
+
+    if (isProfileSearch && !resourceId) {
+      return await listUsers(admin, url.searchParams);
+    }
+    if (isProfileSearch && resourceId) {
+      return await getProfile(admin, resourceId);
+    }
     if (resource === 'users' && request.method === 'GET' && !resourceId) {
       return await listUsers(admin, url.searchParams);
     }
@@ -238,6 +258,17 @@ async function listUsers(
   const { data, error, count } = await query;
   if (error) throw error;
   return json({ users: data, page, pageSize, total: count ?? 0 });
+}
+
+async function getProfile(admin: ReturnType<typeof createClient>, userId: string) {
+  const { data: profile, error } = await admin
+    .from('matrimony_profiles')
+    .select('*')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!profile) return json({ error: 'User not found' }, 404);
+  return json({ profile });
 }
 
 async function getUser(admin: ReturnType<typeof createClient>, userId: string) {
