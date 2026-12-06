@@ -48,17 +48,23 @@ function membershipPage(search, hash = '') {
   return { element, calls };
 }
 
-test('app details are locked while the changed payment phone is submitted', async () => {
+test('prefilled app details are locked and submitted for payment', async () => {
   const page = membershipPage('?profile_completion=1&name=Test+User&email=test%40example.test&phone=9876543210');
   assert.equal(page.element('name').value, 'Test User');
   assert.equal(page.element('name').readOnly, true);
   assert.equal(page.element('email').readOnly, true);
-  assert.equal(page.element('phone').readOnly, false);
-  page.element('phone').value = '8765432109';
+  assert.equal(page.element('phone').readOnly, true);
   await page.element('form').listeners.submit({ preventDefault() {} });
   assert.equal(page.calls[0].name, 'activate-membership');
-  assert.equal(page.calls[0].body.phone, '8765432109');
+  assert.equal(page.calls[0].body.phone, '9876543210');
   assert.equal(page.calls[0].body.email, 'test@example.test');
+});
+
+test('prefilled fragment details are locked but missing fields stay editable', () => {
+  const page = membershipPage('', '#name=Test+User&phone=9876543210');
+  assert.equal(page.element('name').readOnly, true);
+  assert.equal(page.element('email').readOnly, false);
+  assert.equal(page.element('phone').readOnly, true);
 });
 
 test('direct visitors can enter their details', () => {

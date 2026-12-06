@@ -94,7 +94,7 @@
         <input id="name" type="text" autocomplete="name" maxlength="60" />
         <label for="email">Email address</label>
         <input id="email" type="email" autocomplete="email" placeholder="you@example.com" maxlength="60" />
-        <label for="phone">Mobile number <span style="font-size:11px; color:var(--gold);">(linked with GPay, PhonePe, Paytm, NAVI, SuperMoney only)</span></label>
+        <label for="phone">Mobile number <span style="font-size:11px; color:var(--gold);">(use GPay, PhonePe, Paytm, NAVI, SuperMoney)</span></label>
         <div class="phone">
           <input class="cc" value="+91" disabled aria-label="Country code" />
           <input id="phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit number" />
@@ -145,10 +145,10 @@
         prefillParams.get('full_name') || referralParams.get('full_name') || '';
       document.getElementById('email').value = prefillParams.get('email') || referralParams.get('email') || '';
       document.getElementById('phone').value = (prefillParams.get('phone') || referralParams.get('phone') || '').replace(/\D/g, '').slice(-10);
-      if (profileCompletion || (document.getElementById('name').value && document.getElementById('email').value)) {
-        document.getElementById('name').readOnly = true;
-        document.getElementById('email').readOnly = true;
-      }
+      ['name', 'email', 'phone'].forEach(function (field) {
+        var input = document.getElementById(field);
+        input.readOnly = !!input.value;
+      });
       if (profileCompletion) {
         document.getElementById('intro').textContent =
           'Your account and profile are ready. Complete payment to activate your membership.';
