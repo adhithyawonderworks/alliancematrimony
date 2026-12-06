@@ -21,6 +21,7 @@
     input { width: 100%; padding: 12px; font: inherit; border: 1px solid #aebfba; border-radius: 6px; margin-bottom: 16px; }
     button { font: inherit; font-weight: bold; color: white; background: #176b55; border: 0; border-radius: 6px; padding: 11px 16px; cursor: pointer; }
     button.secondary { color: #176b55; background: #e8f2ed; }
+    button.danger { background: #a52222; }
     button:disabled { opacity: .55; cursor: not-allowed; }
     .search-row { display: flex; align-items: flex-start; gap: 10px; }
     .search-row input { margin: 0; }
@@ -33,6 +34,10 @@
     dt, dd { padding: 10px 8px; border-top: 1px solid #e5ece8; overflow-wrap: anywhere; }
     dt { font-weight: bold; color: #43564e; }
     dd { margin: 0; white-space: pre-wrap; }
+    dialog { max-width: 480px; border: 1px solid #d8e0dc; border-radius: 10px; padding: 24px; }
+    dialog::backdrop { background: rgba(0, 0, 0, .55); }
+    .dialog-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+    #delete-error { color: #a52222; }
     [hidden] { display: none !important; }
     @media (max-width: 550px) {
       header, .result { align-items: flex-start; }
@@ -81,7 +86,18 @@
       <h2>Complete profile record</h2>
       <p>All fields in the profile record are shown, including empty values.</p>
       <dl id="profile-fields"></dl>
+      <button id="delete-profile" class="danger" type="button">Delete profile</button>
     </section>
+    <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description">
+      <h2 id="delete-title">Delete profile and account?</h2>
+      <p id="delete-description">This immediately and permanently deletes the account, profile, photos, documents, conversations and other account data. Some records may be retained under the deletion policy.</p>
+      <p id="delete-target"></p>
+      <p id="delete-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button id="confirm-delete" class="danger" type="button">Confirm delete profile</button>
+        <button id="cancel-delete" class="secondary" type="button">Cancel</button>
+      </div>
+    </dialog>
   </main>
   <script>
     const url = 'https://dsvapacndcszdgmvyaub.supabase.co';
@@ -92,6 +108,8 @@
     let activeSearch = '';
     let page = 1;
     let generation = 0;
+    let selectedProfile = null;
+    let deleting = false;
     const pageSize = 25;
 
     function setStatus(message, isError = false) {
@@ -99,11 +117,12 @@
       status.classList.toggle('error', isError);
     }
 
-    async function gateway(path) {
+    async function gateway(path, method = 'GET') {
       const { data, error } = await client.auth.getSession();
       if (error) throw error;
       if (!data.session) throw new Error('Your session has ended. Sign in again.');
       const response = await fetch(url + '/functions/v1/admin-gateway' + path, {
+        method,
         headers: { apikey: anonKey, Authorization: 'Bearer ' + data.session.access_token },
         cache: 'no-store'
       });
@@ -113,6 +132,7 @@
     }
 
     function resetResults() {
+      selectedProfile = null;
       byId('results').replaceChildren();
       byId('profile-fields').replaceChildren();
       byId('details').hidden = true;
@@ -201,6 +221,7 @@
 
     async function loadProfile(userId) {
       const request = ++generation;
+      selectedProfile = null;
       byId('profile-fields').replaceChildren();
       byId('details').hidden = true;
       setStatus('Loading profile...');
@@ -215,6 +236,11 @@
             typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value);
           byId('profile-fields').append(term, description);
         }
+        selectedProfile = {
+          userId,
+          label: [data.profile.profile_code, data.profile.first_name, data.profile.last_name]
+            .filter(Boolean).join(' ') || userId
+        };
         byId('details').hidden = false;
         setStatus('Profile loaded.');
       } catch (error) {
@@ -236,6 +262,39 @@
     });
     byId('previous').addEventListener('click', () => { if (page > 1) { page--; loadPage(); } });
     byId('next').addEventListener('click', () => { page++; loadPage(); });
+    byId('delete-profile').addEventListener('click', () => {
+      if (!selectedProfile) return;
+      byId('delete-target').textContent = selectedProfile.label;
+      byId('delete-error').textContent = '';
+      byId('delete-dialog').showModal();
+    });
+    byId('cancel-delete').addEventListener('click', () => byId('delete-dialog').close());
+    byId('delete-dialog').addEventListener('cancel', (event) => {
+      if (deleting) event.preventDefault();
+    });
+    byId('confirm-delete').addEventListener('click', async () => {
+      if (!selectedProfile || deleting) return;
+      deleting = true;
+      byId('confirm-delete').disabled = true;
+      byId('cancel-delete').disabled = true;
+      byId('sign-out').disabled = true;
+      byId('delete-error').textContent = '';
+      try {
+        await gateway('/profile-search/' + encodeURIComponent(selectedProfile.userId), 'DELETE');
+        byId('delete-dialog').close();
+        generation++;
+        resetResults();
+        byId('search').value = '';
+        setStatus('Account and profile deleted. Search again to continue.');
+      } catch (error) {
+        byId('delete-error').textContent = error.message || 'Unable to delete the account.';
+      } finally {
+        deleting = false;
+        byId('confirm-delete').disabled = false;
+        byId('cancel-delete').disabled = false;
+        byId('sign-out').disabled = false;
+      }
+    });
   </script>
 </body>
 </html>

@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { removeUserFiles } from '../_shared/remove-user-files.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -48,9 +49,12 @@ Deno.serve(async (request) => {
   const resourceId = segments[1];
   const isProfileSearch = resource === 'profile-search' &&
     segments.length <= 2 && request.method === 'GET';
+  const isProfileDeletion = resource === 'profile-search' &&
+    segments.length === 2 && Boolean(resourceId) && request.method === 'DELETE';
 
   try {
     const hasTrustedServerKey = Boolean(adminApiKey && providedKey === adminApiKey);
+    let actorId: string | null = null;
     if (!hasTrustedServerKey) {
       const authorization = request.headers.get('authorization') ?? '';
       const accessToken = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
@@ -60,9 +64,10 @@ Deno.serve(async (request) => {
       if (error || !data.user) {
         return json({ error: 'Admin access required' }, 403);
       }
+      actorId = data.user.id;
       if (data.user.app_metadata?.admin !== true) {
         const origin = request.headers.get('origin') ?? '';
-        if (!isProfileSearch || !data.user.email_confirmed_at ||
+        if ((!isProfileSearch && !isProfileDeletion) || !data.user.email_confirmed_at ||
             !['https://www.alliancematrimony.online', 'https://alliancematrimony.online'].includes(origin)) {
           return json({ error: 'Admin access required' }, 403);
         }
@@ -81,6 +86,9 @@ Deno.serve(async (request) => {
     }
     if (isProfileSearch && resourceId) {
       return await getProfile(admin, resourceId);
+    }
+    if (isProfileDeletion) {
+      return await deleteProfileAccount(admin, resourceId, actorId);
     }
     if (resource === 'users' && request.method === 'GET' && !resourceId) {
       return await listUsers(admin, url.searchParams);
@@ -269,6 +277,48 @@ async function getProfile(admin: ReturnType<typeof createClient>, userId: string
   if (error) throw error;
   if (!profile) return json({ error: 'User not found' }, 404);
   return json({ profile });
+}
+
+async function deleteProfileAccount(
+  admin: ReturnType<typeof createClient>,
+  userId: string,
+  actorId: string | null,
+) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
+    return json({ error: 'Invalid profile ID' }, 400);
+  }
+  if (userId === actorId) return json({ error: 'You cannot delete your own account here' }, 403);
+
+  const { data: target, error: targetError } = await admin.auth.admin.getUserById(userId);
+  if (targetError) {
+    if (targetError.status === 404) return json({ error: 'Account not found' }, 404);
+    throw targetError;
+  }
+  if (!target.user) return json({ error: 'Account not found' }, 404);
+  const [profile, statisticsAdmin, appAdmin] = await Promise.all([
+    admin.from('matrimony_profiles').select('user_id').eq('user_id', userId).maybeSingle(),
+    admin.from('website_statistics_admins').select('user_id').eq('user_id', userId).maybeSingle(),
+    admin.from('admins').select('user_id').eq('user_id', userId).maybeSingle(),
+  ]);
+  if (profile.error) throw profile.error;
+  if (statisticsAdmin.error) throw statisticsAdmin.error;
+  if (appAdmin.error) throw appAdmin.error;
+  if (!profile.data) return json({ error: 'Profile not found' }, 404);
+  if (target.user.app_metadata?.admin === true || statisticsAdmin.data || appAdmin.data) {
+    return json({ error: 'Administrator accounts cannot be deleted here' }, 403);
+  }
+
+  try {
+    const { error: banError } = await admin.auth.admin.updateUserById(userId, { ban_duration: '876000h' });
+    if (banError) throw banError;
+    await removeUserFiles(admin, userId);
+    const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
+    if (deleteError) throw deleteError;
+  } catch (error) {
+    console.error('Account deletion incomplete', error);
+    return json({ error: 'Deletion incomplete. The account may be disabled or some files removed; retry or contact support.' }, 500);
+  }
+  return json({ message: 'Account deleted' });
 }
 
 async function getUser(admin: ReturnType<typeof createClient>, userId: string) {

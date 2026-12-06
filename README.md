@@ -194,7 +194,10 @@ The repository includes `.github/workflows/deploy-deletion-page.yml`. Push chang
 
 The profile search page accepts administrators with the server-controlled
 `app_metadata.admin` claim, or confirmed accounts in `website_statistics_admins`.
-Statistics administrators can only access the read-only profile search routes.
+Statistics administrators can search profiles and delete non-administrator
+accounts through the profile-search routes. Deletion is immediate and uses the
+same file cleanup as the scheduled deletion worker; some records may be
+retained under the deletion policy.
 Deploy the updated `admin-gateway` function with
 `supabase functions deploy admin-gateway --no-verify-jwt`. The page displays
 every column in `matrimony_profiles`; related activity and verification
