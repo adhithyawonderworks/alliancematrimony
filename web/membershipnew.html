@@ -141,9 +141,14 @@
       }
       var referralCode = (referralParams.get('referral_code') || referralParams.get('code') || '').trim();
       var profileCompletion = referralParams.get('profile_completion') === '1';
-      document.getElementById('name').value = prefillParams.get('name') || referralParams.get('name') || '';
+      document.getElementById('name').value = prefillParams.get('name') || referralParams.get('name') ||
+        prefillParams.get('full_name') || referralParams.get('full_name') || '';
       document.getElementById('email').value = prefillParams.get('email') || referralParams.get('email') || '';
       document.getElementById('phone').value = (prefillParams.get('phone') || referralParams.get('phone') || '').replace(/\D/g, '').slice(-10);
+      if (profileCompletion || (document.getElementById('name').value && document.getElementById('email').value)) {
+        document.getElementById('name').readOnly = true;
+        document.getElementById('email').readOnly = true;
+      }
       if (profileCompletion) {
         document.getElementById('intro').textContent =
           'Your account and profile are ready. Complete payment to activate your membership.';
