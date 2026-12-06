@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Profile search | Alliance Matrimony Admin</title>
+  <style>
+    :root { color-scheme: light; font-family: Arial, sans-serif; color: #202a30; background: #f4f6f4; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 1100px; margin: auto; padding: 32px 20px 60px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { color: #176b55; font-size: 13px; font-weight: bold; text-transform: uppercase; letter-spacing: .08em; }
+    h1 { margin: 8px 0; font-size: 30px; }
+    h2 { font-size: 20px; }
+    p { color: #566a70; line-height: 1.5; }
+    .panel { background: white; border: 1px solid #d8e0dc; border-radius: 10px; padding: 22px; margin-top: 20px; }
+    #login-panel { max-width: 450px; }
+    label { display: block; font-size: 14px; font-weight: bold; margin-bottom: 7px; }
+    input { width: 100%; padding: 12px; font: inherit; border: 1px solid #aebfba; border-radius: 6px; margin-bottom: 16px; }
+    button { font: inherit; font-weight: bold; color: white; background: #176b55; border: 0; border-radius: 6px; padding: 11px 16px; cursor: pointer; }
+    button.secondary { color: #176b55; background: #e8f2ed; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    .search-row { display: flex; align-items: flex-start; gap: 10px; }
+    .search-row input { margin: 0; }
+    #status { min-height: 24px; margin: 16px 0 0; }
+    #status.error { color: #a52222; }
+    .result { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-top: 1px solid #e5ece8; }
+    .result p { margin: 4px 0 0; overflow-wrap: anywhere; }
+    .pagination { display: flex; align-items: center; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+    dl { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 3fr); margin: 0; }
+    dt, dd { padding: 10px 8px; border-top: 1px solid #e5ece8; overflow-wrap: anywhere; }
+    dt { font-weight: bold; color: #43564e; }
+    dd { margin: 0; white-space: pre-wrap; }
+    [hidden] { display: none !important; }
+    @media (max-width: 550px) {
+      header, .result { align-items: flex-start; }
+      .result { flex-direction: column; }
+      dl { grid-template-columns: 1fr; }
+      dt { padding-bottom: 0; }
+      dd { border: 0; padding-top: 5px; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div><div class="brand">Alliance Matrimony / Admin</div><h1>Profile search</h1></div>
+      <button id="sign-out" class="secondary" type="button" hidden>Sign out</button>
+    </header>
+    <p>Search profiles by profile code, name, or email. Administrator access is required.</p>
+    <section id="login-panel" class="panel">
+      <h2>Admin sign in</h2>
+      <form id="login-form">
+        <label for="email">Email address</label>
+        <input id="email" type="email" autocomplete="username" required>
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+        <button id="login-button" type="submit">Sign in</button>
+      </form>
+    </section>
+    <section id="search-panel" class="panel" hidden>
+      <form id="search-form">
+        <label for="search">Profile code, name, or email</label>
+        <div class="search-row">
+          <input id="search" type="search" required autocomplete="off" placeholder="e.g. ALMA1234567">
+          <button id="search-button" type="submit">Search</button>
+        </div>
+      </form>
+      <div id="results"></div>
+      <div id="pagination" class="pagination" hidden>
+        <button id="previous" class="secondary" type="button">Previous</button>
+        <span id="page-label"></span>
+        <button id="next" class="secondary" type="button">Next</button>
+      </div>
+    </section>
+    <p id="status" role="status" aria-live="polite"></p>
+    <section id="details" class="panel" hidden>
+      <h2>Complete profile record</h2>
+      <p>All fields in the profile record are shown, including empty values.</p>
+      <dl id="profile-fields"></dl>
+    </section>
+  </main>
+  <script>
+    const url = 'https://dsvapacndcszdgmvyaub.supabase.co';
+    const anonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRzdmFwYWNuZGNzemRnbXZ5YXViIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyMTQ3NDksImV4cCI6MjA5OTc5MDc0OX0.fDpPlp9nmdtgbkdADlx-9pALvZxDIftKlwYkxvSHSxA';
+    const client = window.supabase.createClient(url, anonKey, { auth: { persistSession: false } });
+    const byId = (id) => document.getElementById(id);
+    const status = byId('status');
+    let activeSearch = '';
+    let page = 1;
+    let generation = 0;
+    const pageSize = 25;
+
+    function setStatus(message, isError = false) {
+      status.textContent = message;
+      status.classList.toggle('error', isError);
+    }
+
+    async function gateway(path) {
+      const { data, error } = await client.auth.getSession();
+      if (error) throw error;
+      if (!data.session) throw new Error('Your session has ended. Sign in again.');
+      const response = await fetch(url + '/functions/v1/admin-gateway' + path, {
+        headers: { apikey: anonKey, Authorization: 'Bearer ' + data.session.access_token },
+        cache: 'no-store'
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || 'The admin request failed.');
+      return body;
+    }
+
+    function resetResults() {
+      byId('results').replaceChildren();
+      byId('profile-fields').replaceChildren();
+      byId('details').hidden = true;
+      byId('pagination').hidden = true;
+      byId('search-button').disabled = false;
+    }
+
+    function showSignedOut() {
+      generation++;
+      resetResults();
+      byId('search').value = '';
+      byId('password').value = '';
+      byId('login-panel').hidden = false;
+      byId('search-panel').hidden = true;
+      byId('sign-out').hidden = true;
+    }
+
+    byId('login-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = byId('login-button');
+      button.disabled = true;
+      setStatus('Signing in...');
+      try {
+        const { error } = await client.auth.signInWithPassword({
+          email: byId('email').value.trim(), password: byId('password').value
+        });
+        if (error) throw error;
+        await gateway('/users?page=1&pageSize=1');
+        byId('password').value = '';
+        byId('login-panel').hidden = true;
+        byId('search-panel').hidden = false;
+        byId('sign-out').hidden = false;
+        setStatus('Enter a search term to find profiles.');
+        byId('search').focus();
+      } catch (error) {
+        const { error: signOutError } = await client.auth.signOut();
+        showSignedOut();
+        setStatus(signOutError ? error.message + ' Sign out failed: ' + signOutError.message : error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    byId('sign-out').addEventListener('click', async () => {
+      showSignedOut();
+      const { error } = await client.auth.signOut();
+      setStatus(error ? 'Sign out failed: ' + error.message : 'Signed out.', Boolean(error));
+    });
+
+    async function loadPage() {
+      const request = ++generation;
+      resetResults();
+      byId('search-button').disabled = true;
+      setStatus('Searching...');
+      try {
+        const params = new URLSearchParams({ search: activeSearch, page: String(page), pageSize: String(pageSize) });
+        const data = await gateway('/users?' + params);
+        if (request !== generation) return;
+        for (const user of data.users) {
+          const row = document.createElement('div');
+          row.className = 'result';
+          const info = document.createElement('div');
+          const name = document.createElement('strong');
+          name.textContent = [user.first_name, user.last_name].filter(Boolean).join(' ') || '(No name)';
+          const meta = document.createElement('p');
+          meta.textContent = [user.profile_code || '(No profile code)', user.email || '(No email)'].join(' | ');
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = 'View profile';
+          button.addEventListener('click', () => loadProfile(user.user_id));
+          info.append(name, meta);
+          row.append(info, button);
+          byId('results').append(row);
+        }
+        byId('pagination').hidden = data.total <= pageSize;
+        byId('previous').disabled = page <= 1;
+        byId('next').disabled = page * pageSize >= data.total;
+        byId('page-label').textContent = 'Page ' + page + ' of ' + Math.ceil(data.total / pageSize);
+        setStatus(data.total ? data.total + ' matching profile(s).' : 'No matching profiles found.');
+      } catch (error) {
+        if (request === generation) setStatus(error.message, true);
+      } finally {
+        if (request === generation) byId('search-button').disabled = false;
+      }
+    }
+
+    async function loadProfile(userId) {
+      const request = ++generation;
+      byId('profile-fields').replaceChildren();
+      byId('details').hidden = true;
+      setStatus('Loading profile...');
+      try {
+        const data = await gateway('/users/' + encodeURIComponent(userId));
+        if (request !== generation) return;
+        for (const [key, value] of Object.entries(data.profile)) {
+          const term = document.createElement('dt');
+          const description = document.createElement('dd');
+          term.textContent = key;
+          description.textContent = value === null ? 'null' :
+            typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value);
+          byId('profile-fields').append(term, description);
+        }
+        byId('details').hidden = false;
+        setStatus('Profile loaded.');
+      } catch (error) {
+        if (request === generation) setStatus(error.message, true);
+      }
+    }
+
+    byId('search-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      activeSearch = byId('search').value.trim();
+      if (!activeSearch) {
+        generation++;
+        resetResults();
+        setStatus('Enter a profile code, name, or email.', true);
+        return;
+      }
+      page = 1;
+      loadPage();
+    });
+    byId('previous').addEventListener('click', () => { if (page > 1) { page--; loadPage(); } });
+    byId('next').addEventListener('click', () => { page++; loadPage(); });
+  </script>
+</body>
+</html>

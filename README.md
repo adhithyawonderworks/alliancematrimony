@@ -189,7 +189,14 @@ The repository includes `.github/workflows/deploy-deletion-page.yml`. Push chang
 /privacy.html             Privacy Policy
 /refunds.html             Refund and Cancellation Policy
 /delete-account.html      Account deletion
+/almaprofiles.html        Administrator profile search
 ```
+
+The profile search page requires an account with the server-controlled
+`app_metadata.admin` claim. Deploy the updated `admin-gateway` function with
+`supabase functions deploy admin-gateway --no-verify-jwt`. The page displays
+every column in `matrimony_profiles`; related activity and verification
+documents are not part of the profile row.
 
 The `web/CNAME` file configures the custom domain. In the domain's DNS settings, point `www` to the GitHub Pages hostname shown by GitHub, usually:
 

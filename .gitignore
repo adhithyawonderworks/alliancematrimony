@@ -48,6 +48,7 @@ test_result*
 !/web/membership.html
 !/web/statistics.html
 !/web/appstatistics.html
+!/web/almaprofiles.html
 !/web/visitor-tracker.js
 !/web/upi-payment.html
 !/web/payment-success.html
