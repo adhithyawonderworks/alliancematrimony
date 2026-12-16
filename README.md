@@ -27,6 +27,15 @@ PayU for membership purchases. To test, complete the form, click Join Now,
 select the test option, and use Razorpay test payment details. The link can
 be replaced in `web/membership.html` when a new test link is needed.
 
+## Referral revenue
+
+Administrators can create a referral in `web/referrals.html` and share its
+private revenue code separately from the public referral link. The private code
+is shown only once; administrators can reset it for an existing referral.
+`web/myrevenue.html` displays rewards earned in the selected month using India
+time, not payout status. Deploy the referral revenue migration and the
+`admin-gateway` and `referral-revenue` functions before publishing the pages.
+
 # Flutter
 
 A modern Flutter-based mobile application utilizing the latest mobile development technologies and tools for building responsive cross-platform applications.

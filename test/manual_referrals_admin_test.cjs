@@ -25,7 +25,9 @@ function setup() {
       }) }) }) };
     },
     rpc: async (name) => ({
-      data: name === 'list_manual_referrers' ? [] : { code: 'EXT0123456789ABCDEF' },
+      data: name === 'list_manual_referrers' ? [] :
+        name === 'reset_manual_referral_revenue_code' ? 'REV-0123456789ABCDEF0123456789ABCDEF' :
+          { referrer: { code: 'EXT0123456789ABCDEF' }, revenue_code: 'REV-0123456789ABCDEF0123456789ABCDEF' },
       error: null,
     }),
   };
@@ -60,4 +62,14 @@ test('manual referrals reject non-admins, unconfirmed users and other origins', 
   assert.equal((await request('manual-referrers', 'POST', 'stats-admin', 'https://example.test')).status, 403);
   assert.equal((await request('manual-referrers/extra', 'GET', 'stats-admin')).status, 403);
   assert.equal((await request('users', 'GET', 'stats-admin')).status, 403);
+});
+
+test('only admins can reset a private revenue code for a valid referral ID', async () => {
+  const request = setup();
+  const path = 'manual-referrers/00000000-0000-0000-0000-000000000001/revenue-code';
+  const response = await request(path, 'POST', 'stats-admin');
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).revenue_code, 'REV-0123456789ABCDEF0123456789ABCDEF');
+  assert.equal((await request(path, 'POST', 'member')).status, 403);
+  assert.equal((await request('manual-referrers/invalid/revenue-code', 'POST', 'stats-admin')).status, 400);
 });

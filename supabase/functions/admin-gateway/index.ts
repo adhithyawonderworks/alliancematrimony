@@ -52,7 +52,9 @@ Deno.serve(async (request) => {
   const isProfileDeletion = resource === 'profile-search' &&
     segments.length === 2 && Boolean(resourceId) && request.method === 'DELETE';
   const isManualReferrals = resource === 'manual-referrers' &&
-    segments.length === 1 && ['GET', 'POST'].includes(request.method);
+    ((segments.length === 1 && ['GET', 'POST'].includes(request.method)) ||
+     (segments.length === 3 && Boolean(resourceId) &&
+      segments[2] === 'revenue-code' && request.method === 'POST'));
 
   try {
     const hasTrustedServerKey = Boolean(adminApiKey && providedKey === adminApiKey);
@@ -108,11 +110,22 @@ Deno.serve(async (request) => {
           !district || district.length > 100) {
         return json({ error: 'Enter a name, phone number and district.' }, 400);
       }
-      const { data, error } = await admin.rpc('create_manual_referrer', {
+      const { data, error } = await admin.rpc('create_manual_referrer_with_revenue_code', {
         p_name: name, p_phone: phone, p_district: district,
       });
       if (error) throw error;
-      return json({ referrer: data }, 201);
+      return json(data, 201);
+    }
+    if (isManualReferrals && resourceId && segments[2] === 'revenue-code') {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(resourceId)) {
+        return json({ error: 'Invalid referral ID.' }, 400);
+      }
+      const { data, error } = await admin.rpc('reset_manual_referral_revenue_code', {
+        p_referrer_id: resourceId,
+      });
+      if (error) throw error;
+      if (!data) return json({ error: 'Referral not found.' }, 404);
+      return json({ revenue_code: data });
     }
     if (resource === 'users' && request.method === 'GET' && !resourceId) {
       return await listUsers(admin, url.searchParams);

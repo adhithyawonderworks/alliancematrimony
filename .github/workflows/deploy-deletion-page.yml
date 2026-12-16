@@ -23,6 +23,7 @@ on:
       - 'web/alma.html'
       - 'web/almaprofiles.html'
       - 'web/referrals.html'
+      - 'web/myrevenue.html'
       - 'web/visitor-tracker.js'
       - 'web/upi-payment.html'
       - 'web/ref/index.html'
@@ -80,6 +81,7 @@ jobs:
           cp web/alma.html _site/alma.html
           cp web/almaprofiles.html _site/almaprofiles.html
           cp web/referrals.html _site/referrals.html
+          cp web/myrevenue.html _site/myrevenue.html
           cp web/visitor-tracker.js _site/visitor-tracker.js
           cp web/upi-payment.html _site/upi-payment.html
           cp web/ref/index.html _site/ref/index.html
@@ -93,7 +95,7 @@ jobs:
           cp web/upi_qr.jpeg _site/upi_qr.jpeg
           cp assets/images/alliance_app_icon.png _site/assets/images/alliance_app_icon.png
           cp web/CNAME _site/CNAME
-          find _site -type f -name '*.html' ! -name 'statistics.html' ! -name 'appstatistics.html' ! -name 'alma.html' ! -name 'almaprofiles.html' ! -name 'referrals.html' -exec sed -i 's|</head>|<script src="/visitor-tracker.js" defer></script></head>|' {} +
+          find _site -type f -name '*.html' ! -name 'statistics.html' ! -name 'appstatistics.html' ! -name 'alma.html' ! -name 'almaprofiles.html' ! -name 'referrals.html' ! -name 'myrevenue.html' -exec sed -i 's|</head>|<script src="/visitor-tracker.js" defer></script></head>|' {} +
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

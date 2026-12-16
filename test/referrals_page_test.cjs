@@ -15,10 +15,14 @@ function setup(response) {
       append(...children) { this.children.push(...children); },
       replaceChildren() { this.children = []; },
       reset() {},
+      scrollIntoView() {},
     };
   }
   function element(id) {
-    if (!elements.has(id)) elements.set(id, makeElement());
+    if (!elements.has(id)) {
+      elements.set(id, makeElement());
+      if (id === 'private-code-panel') elements.get(id).hidden = true;
+    }
     return elements.get(id);
   }
   const auth = {
@@ -29,7 +33,7 @@ function setup(response) {
   vm.runInNewContext(script, {
     window: { supabase: { createClient: () => ({ auth }) } },
     document: { getElementById: element, createElement: makeElement },
-    fetch: async () => response,
+    fetch: async (_url, options) => typeof response === 'function' ? response(options) : response,
     URL, URLSearchParams,
   });
   return element;
@@ -50,6 +54,24 @@ test('admin page displays a Play Store link containing the referral code', async
   assert.equal(link.searchParams.get('id'), 'com.bnwdevs.alliancematrimony');
   assert.equal(new URLSearchParams(link.searchParams.get('referrer')).get('referral_code'), 'EXT0123456789ABCDEF');
   assert.match(record.children[2].textContent, /₹200 accrued/);
+});
+
+test('new private revenue code stays visible until explicitly dismissed', async () => {
+  const element = setup((options) => options.method === 'POST'
+    ? { ok: true, json: async () => ({
+      referrer: { name: 'Test', code: 'EXT0123456789ABCDEF' },
+      revenue_code: 'REV-0123456789ABCDEF0123456789ABCDEF',
+    }) }
+    : { ok: true, json: async () => ({ referrers: [] }) });
+  element('name').value = 'Test';
+  element('phone').value = '9876543210';
+  element('district').value = 'Test District';
+  await element('create-form').listeners.submit({ preventDefault() {} });
+  assert.equal(element('private-code-panel').hidden, false);
+  assert.equal(element('private-code').textContent, 'REV-0123456789ABCDEF0123456789ABCDEF');
+  element('dismiss-private-code').listeners.click();
+  assert.equal(element('private-code-panel').hidden, true);
+  assert.equal(element('private-code').textContent, '');
 });
 
 test('admin gateway rejection leaves the management panel hidden', async () => {

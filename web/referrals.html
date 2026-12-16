@@ -23,6 +23,7 @@
     .record { padding: 16px 0; border-top: 1px solid #e5ece8; overflow-wrap: anywhere; }
     .record p { margin: 6px 0; }
     .record button { margin: 6px 8px 0 0; }
+    .private-code { font-size: 18px; font-weight: bold; overflow-wrap: anywhere; }
     #status.error { color: #a52222; }
     [hidden] { display: none !important; }
   </style>
@@ -46,6 +47,14 @@
       </form>
     </section>
     <section id="referral-panel" hidden>
+      <div id="private-code-panel" class="panel" hidden>
+        <h2>Private revenue code</h2>
+        <p>Share this code privately with the referrer. It is shown only once and must not be shared with the Play Store link.</p>
+        <p id="private-code-owner"></p>
+        <p class="private-code" id="private-code"></p>
+        <button id="copy-private-code" class="secondary" type="button">Copy private code</button>
+        <button id="dismiss-private-code" class="secondary" type="button">Done</button>
+      </div>
       <div class="panel">
         <h2>Create a referral code</h2>
         <form id="create-form">
@@ -62,6 +71,7 @@
         <h2>Referral codes</h2>
         <p>Credits accrue at ₹200 once per referred account after an active paid purchase. This page tracks accrued rewards; it does not issue payouts.</p>
         <p>Play Store links prefill the code after a new Google Play installation. If the app is already installed, share the code for manual entry.</p>
+        <p>Referrers can view monthly earnings at <a href="/myrevenue.html">My Revenue</a> using their private revenue code. Reset the code for existing records or if it is lost.</p>
         <div id="records"></div>
       </div>
     </section>
@@ -76,11 +86,11 @@
       byId('status').textContent = message;
       byId('status').classList.toggle('error', error);
     }
-    async function gateway(method, body) {
+    async function gateway(method, body, path = '') {
       const { data, error } = await client.auth.getSession();
       if (error) throw error;
       if (!data.session) throw new Error('Your session has ended. Sign in again.');
-      const response = await fetch(url + '/functions/v1/admin-gateway/manual-referrers', {
+      const response = await fetch(url + '/functions/v1/admin-gateway/manual-referrers' + path, {
         method,
         headers: { apikey: anonKey, Authorization: 'Bearer ' + data.session.access_token, 'Content-Type': 'application/json' },
         body: body ? JSON.stringify(body) : undefined,
@@ -95,6 +105,12 @@
       link.searchParams.set('id', 'com.bnwdevs.alliancematrimony');
       link.searchParams.set('referrer', new URLSearchParams({ referral_code: code }).toString());
       return link.toString();
+    }
+    function showPrivateCode(owner, code) {
+      byId('private-code-owner').textContent = owner;
+      byId('private-code').textContent = code;
+      byId('private-code-panel').hidden = false;
+      byId('private-code-panel').scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
     async function refresh() {
       const result = await gateway('GET');
@@ -126,7 +142,28 @@
         openLink.target = '_blank';
         openLink.rel = 'noopener noreferrer';
         openLink.textContent = 'Open Play Store';
-        record.append(title, details, counts, copyCode, copyLink, openLink);
+        const resetCode = document.createElement('button');
+        resetCode.type = 'button';
+        resetCode.className = 'secondary';
+        resetCode.textContent = 'Reset private revenue code';
+        resetCode.addEventListener('click', async () => {
+          if (!byId('private-code-panel').hidden) {
+            setStatus('Copy or dismiss the current private code first.', true);
+            return;
+          }
+          if (!window.confirm('Reset the private revenue code for ' + referrer.name + '? Any previous code will stop working.')) return;
+          resetCode.disabled = true;
+          try {
+            const result = await gateway('POST', undefined, '/' + encodeURIComponent(referrer.id) + '/revenue-code');
+            showPrivateCode(referrer.name, result.revenue_code);
+            setStatus('A new private revenue code was created.');
+          } catch (error) {
+            setStatus(error.message || 'Could not reset the private code.', true);
+          } finally {
+            resetCode.disabled = false;
+          }
+        });
+        record.append(title, details, counts, copyCode, copyLink, openLink, resetCode);
         records.append(record);
       }
     }
@@ -135,11 +172,14 @@
         await navigator.clipboard.writeText(value);
         setStatus(message);
       } catch (error) {
-        setStatus('Could not copy. Please try again or open the Play Store link.', true);
+        setStatus('Could not copy. Please select the value and copy it manually.', true);
       }
     }
     function signedOut() {
       byId('password').value = '';
+      byId('private-code').textContent = '';
+      byId('private-code-owner').textContent = '';
+      byId('private-code-panel').hidden = true;
       byId('records').replaceChildren();
       byId('create-form').reset();
       byId('login-panel').hidden = false;
@@ -171,6 +211,10 @@
     });
     byId('create-form').addEventListener('submit', async (event) => {
       event.preventDefault();
+      if (!byId('private-code-panel').hidden) {
+        setStatus('Copy or dismiss the current private code first.', true);
+        return;
+      }
       byId('create-button').disabled = true;
       setStatus('Creating code...');
       let createdCode = '';
@@ -180,6 +224,7 @@
           district: byId('district').value.trim()
         });
         createdCode = result.referrer.code;
+        showPrivateCode(result.referrer.name, result.revenue_code);
         byId('create-form').reset();
         await refresh();
         setStatus('Created code ' + createdCode + '.');
@@ -190,6 +235,13 @@
       } finally {
         byId('create-button').disabled = false;
       }
+    });
+    byId('copy-private-code').addEventListener('click', () =>
+      copy(byId('private-code').textContent, 'Private revenue code copied.'));
+    byId('dismiss-private-code').addEventListener('click', () => {
+      byId('private-code').textContent = '';
+      byId('private-code-owner').textContent = '';
+      byId('private-code-panel').hidden = true;
     });
     byId('sign-out').addEventListener('click', async () => {
       const { error } = await client.auth.signOut();

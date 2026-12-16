@@ -50,6 +50,7 @@ test_result*
 !/web/appstatistics.html
 !/web/almaprofiles.html
 !/web/referrals.html
+!/web/myrevenue.html
 !/web/visitor-tracker.js
 !/web/upi-payment.html
 !/web/payment-success.html
