@@ -23,7 +23,7 @@ function setup(response) {
   });
   for (const [id, value] of Object.entries({
     name: 'Test', phone: '9876543210', district: 'Test District',
-    code: 'REV-0123456789ABCDEF0123456789ABCDEF', month: '2026-12',
+    code: 'REVNA1B2', month: '2026-12',
   })) element(id).value = value;
   return { element, calls };
 }
@@ -37,7 +37,7 @@ test('shows selected month revenue without putting the private code in the URL',
   assert.equal(element('result-month').textContent, '2026-12');
   assert.match(element('amount').textContent, /400/);
   assert.equal(element('count').textContent, '2 paid referrals');
-  assert.equal(calls[0].url.includes('REV-'), false);
+  assert.equal(calls[0].url.includes('REVN'), false);
   assert.equal(JSON.parse(calls[0].options.body).revenue_code, element('code').value);
 });
 

@@ -32,20 +32,24 @@ Deno.serve(async (request) => {
   if (name.length > 100 || district.length > 100 ||
       phone.length > 25 || !/^\+?[0-9 ()-]+$/.test(phone) ||
       phoneDigits.length < 6 || phoneDigits.length > 15 ||
-      !/^REV-[0-9A-F]{32}$/.test(code) ||
+      !/^(?:REVN[A-Z0-9]{4}|REV-[0-9A-F]{32})$/.test(code) ||
       !/^(20\d{2}|2100)-(0[1-9]|1[0-2])$/.test(month)) {
     return json({ error: 'Enter a valid phone, revenue code and month.' }, 400);
   }
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   try {
-    const { data, error } = await admin.rpc('get_manual_referral_monthly_revenue', {
+    const { data, error } = await admin.rpc('lookup_manual_referral_revenue', {
       p_name: name, p_phone: phone, p_district: district,
       p_revenue_code: code, p_month: month + '-01',
     });
     if (error) throw error;
-    if (!data) return json({ error: 'The details or revenue code do not match.' }, 404);
-    return json(data);
+    if (data?.status === 'rate_limited') {
+      return json({ error: 'Too many attempts for this phone number. Try again in 15 minutes.' }, 429);
+    }
+    if (data?.status === 'invalid') return json({ error: 'The details or revenue code do not match.' }, 404);
+    if (data?.status !== 'ok' || !data.revenue) throw new Error('Invalid revenue lookup response');
+    return json(data.revenue);
   } catch (error) {
     console.error('Referral revenue lookup failed', error);
     return json({ error: 'Could not load revenue. Please try again.' }, 500);

@@ -32,6 +32,9 @@ be replaced in `web/membership.html` when a new test link is needed.
 Administrators can create a referral in `web/referrals.html` and share its
 private revenue code separately from the public referral link. The private code
 is shown only once; administrators can reset it for an existing referral.
+New private codes contain eight characters starting with `REVN`; existing
+longer codes remain valid. Lookups are limited to five failed attempts per
+phone number per 15 minutes.
 `web/myrevenue.html` displays rewards earned in the selected month using India
 time, not payout status. Deploy the referral revenue migration and the
 `admin-gateway` and `referral-revenue` functions before publishing the pages.

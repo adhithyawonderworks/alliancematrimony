@@ -60,7 +60,7 @@ test('new private revenue code stays visible until explicitly dismissed', async 
   const element = setup((options) => options.method === 'POST'
     ? { ok: true, json: async () => ({
       referrer: { name: 'Test', code: 'EXT0123456789ABCDEF' },
-      revenue_code: 'REV-0123456789ABCDEF0123456789ABCDEF',
+      revenue_code: 'REVNA1B2',
     }) }
     : { ok: true, json: async () => ({ referrers: [] }) });
   element('name').value = 'Test';
@@ -68,7 +68,7 @@ test('new private revenue code stays visible until explicitly dismissed', async 
   element('district').value = 'Test District';
   await element('create-form').listeners.submit({ preventDefault() {} });
   assert.equal(element('private-code-panel').hidden, false);
-  assert.equal(element('private-code').textContent, 'REV-0123456789ABCDEF0123456789ABCDEF');
+  assert.equal(element('private-code').textContent, 'REVNA1B2');
   element('dismiss-private-code').listeners.click();
   assert.equal(element('private-code-panel').hidden, true);
   assert.equal(element('private-code').textContent, '');
