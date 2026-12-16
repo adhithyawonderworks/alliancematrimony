@@ -9,6 +9,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/install_referral_code.dart';
 import '../../../core/password_policy.dart';
 import './signup_fields_widget.dart';
 import '../../../services/supabase_service.dart';
@@ -166,7 +167,7 @@ class _AuthFormWidgetState extends State<AuthFormWidget>
           .invokeMethod<String>('getReferralCode')
           .timeout(const Duration(seconds: 10));
       if (mounted && _referralCodeController.text.isEmpty && code != null &&
-          RegExp(r'^EXT[A-F0-9]{16}$').hasMatch(code)) {
+          isSupportedInstallReferralCode(code)) {
         setState(() => _referralCodeController.text = code);
       }
     } on PlatformException catch (error) {

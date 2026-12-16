@@ -27,7 +27,7 @@ function setup() {
     rpc: async (name) => ({
       data: name === 'list_manual_referrers' ? [] :
         name === 'reset_manual_referral_revenue_code' ? 'REVNA1B2' :
-          { referrer: { code: 'EXT0123456789ABCDEF' }, revenue_code: 'REVNA1B2' },
+          { referrer: { code: 'RF123ABC' }, revenue_code: 'REVNA1B2' },
       error: null,
     }),
   };
@@ -51,7 +51,9 @@ function setup() {
 test('confirmed website admins can list and create manual referrals', async () => {
   const request = setup();
   assert.equal((await request('manual-referrers', 'GET', 'stats-admin')).status, 200);
-  assert.equal((await request('manual-referrers', 'POST', 'stats-admin')).status, 201);
+  const created = await request('manual-referrers', 'POST', 'stats-admin');
+  assert.equal(created.status, 201);
+  assert.equal((await created.json()).referrer.code, 'RF123ABC');
   assert.equal((await request('manual-referrers', 'GET', 'metadata-admin')).status, 200);
 });
 

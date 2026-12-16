@@ -39,10 +39,13 @@ function setup(response) {
   return element;
 }
 
-test('admin page displays a Play Store link containing the referral code', async () => {
+test('admin page displays Play Store links for new and existing referral codes', async () => {
   const element = setup({
     ok: true,
     json: async () => ({ referrers: [{
+      name: 'New', phone: '9876543210', district: 'Test district',
+      code: 'RF123ABC', signups: 1, rewarded: 1, credits: 200,
+    }, {
       name: 'Test', phone: '9876543210', district: 'Test district',
       code: 'EXT0123456789ABCDEF', signups: 1, rewarded: 1, credits: 200,
     }] }),
@@ -52,14 +55,16 @@ test('admin page displays a Play Store link containing the referral code', async
   const record = element('records').children[0];
   const link = new URL(record.children[5].href);
   assert.equal(link.searchParams.get('id'), 'com.bnwdevs.alliancematrimony');
-  assert.equal(new URLSearchParams(link.searchParams.get('referrer')).get('referral_code'), 'EXT0123456789ABCDEF');
+  assert.equal(new URLSearchParams(link.searchParams.get('referrer')).get('referral_code'), 'RF123ABC');
   assert.match(record.children[2].textContent, /₹200 accrued/);
+  const oldLink = new URL(element('records').children[1].children[5].href);
+  assert.equal(new URLSearchParams(oldLink.searchParams.get('referrer')).get('referral_code'), 'EXT0123456789ABCDEF');
 });
 
 test('new private revenue code stays visible until explicitly dismissed', async () => {
   const element = setup((options) => options.method === 'POST'
     ? { ok: true, json: async () => ({
-      referrer: { name: 'Test', code: 'EXT0123456789ABCDEF' },
+      referrer: { name: 'Test', code: 'RF123ABC' },
       revenue_code: 'REVNA1B2',
     }) }
     : { ok: true, json: async () => ({ referrers: [] }) });

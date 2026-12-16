@@ -70,7 +70,7 @@ class MainActivity : FlutterFragmentActivity() {
                                 val referralCode = Uri.parse("https://example.invalid/?$raw")
                                     .getQueryParameter("referral_code")
                                 result.success(referralCode?.takeIf {
-                                    Regex("^EXT[A-F0-9]{16}$").matches(it)
+                                    Regex("^(?:EXT[A-F0-9]{16}|RF[A-F0-9]{6})$").matches(it)
                                 })
                             } catch (error: android.os.RemoteException) {
                                 result.error("install_referrer", "Unable to read Google Play install referrer.", null)

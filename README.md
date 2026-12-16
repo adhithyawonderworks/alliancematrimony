@@ -32,6 +32,9 @@ be replaced in `web/membership.html` when a new test link is needed.
 Administrators can create a referral in `web/referrals.html` and share its
 private revenue code separately from the public referral link. The private code
 is shown only once; administrators can reset it for an existing referral.
+New public referral codes have eight characters starting with `RF`; existing
+codes remain valid. Play Store prefill for new codes requires an app version
+that supports this format; older versions require manual entry.
 New private codes contain eight characters starting with `REVN`; existing
 longer codes remain valid. Lookups are limited to five failed attempts per
 phone number per 15 minutes.
