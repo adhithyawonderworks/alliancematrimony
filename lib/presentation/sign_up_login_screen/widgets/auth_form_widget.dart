@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -127,6 +128,11 @@ class _AuthFormWidgetState extends State<AuthFormWidget>
     super.initState();
     _emailController.text = widget.initialEmail;
     _referralCodeController.text = widget.initialReferralCode.trim();
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android &&
+        widget.initialReferralCode.trim().isEmpty &&
+        !widget.resumeProfileCompletion) {
+      unawaited(_loadInstallReferral());
+    }
     if (widget.resumeProfileCompletion) {
       final user = SupabaseService.instance.client.auth.currentUser;
       _emailController.text = user?.email ?? widget.initialEmail;
@@ -152,6 +158,24 @@ class _AuthFormWidgetState extends State<AuthFormWidget>
       curve: Curves.easeOutCubic,
     );
     _fadeController.forward();
+  }
+
+  Future<void> _loadInstallReferral() async {
+    try {
+      final code = await const MethodChannel('alliancematrimony/install_referrer')
+          .invokeMethod<String>('getReferralCode')
+          .timeout(const Duration(seconds: 10));
+      if (mounted && _referralCodeController.text.isEmpty && code != null &&
+          RegExp(r'^EXT[A-F0-9]{16}$').hasMatch(code)) {
+        setState(() => _referralCodeController.text = code);
+      }
+    } on PlatformException catch (error) {
+      debugPrint('Could not read Play install referrer: ${error.message}');
+    } on MissingPluginException catch (error) {
+      debugPrint('Could not read Play install referrer: $error');
+    } on TimeoutException {
+      debugPrint('Timed out reading Play install referrer.');
+    }
   }
 
   @override

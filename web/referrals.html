@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Referrals | Alliance Matrimony Admin</title>
+  <style>
+    :root { font-family: Arial, sans-serif; color: #202a30; background: #f4f6f4; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 1000px; margin: auto; padding: 32px 20px 60px; }
+    header { display: flex; justify-content: space-between; gap: 16px; align-items: center; }
+    h1 { margin: 8px 0; }
+    p { color: #566a70; line-height: 1.5; }
+    .brand { color: #176b55; font-size: 13px; font-weight: bold; text-transform: uppercase; }
+    .panel { background: white; border: 1px solid #d8e0dc; border-radius: 10px; padding: 22px; margin-top: 20px; }
+    label { display: block; font-size: 14px; font-weight: bold; margin-bottom: 7px; }
+    input { width: 100%; padding: 12px; font: inherit; border: 1px solid #aebfba; border-radius: 6px; margin-bottom: 16px; }
+    button { font: inherit; font-weight: bold; color: white; background: #176b55; border: 0; border-radius: 6px; padding: 11px 16px; cursor: pointer; }
+    button.secondary { color: #176b55; background: #e8f2ed; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    .record { padding: 16px 0; border-top: 1px solid #e5ece8; overflow-wrap: anywhere; }
+    .record p { margin: 6px 0; }
+    .record button { margin: 6px 8px 0 0; }
+    #status.error { color: #a52222; }
+    [hidden] { display: none !important; }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div><div class="brand">Alliance Matrimony / Admin</div><h1>Referrals</h1></div>
+      <button id="sign-out" class="secondary" type="button" hidden>Sign out</button>
+    </header>
+    <p>Create referral codes for people without app profiles. Administrator access is required.</p>
+    <section id="login-panel" class="panel">
+      <h2>Admin sign in</h2>
+      <form id="login-form">
+        <label for="email">Email address</label>
+        <input id="email" type="email" autocomplete="username" required>
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+        <button id="login-button" type="submit">Sign in</button>
+      </form>
+    </section>
+    <section id="referral-panel" hidden>
+      <div class="panel">
+        <h2>Create a referral code</h2>
+        <form id="create-form">
+          <label for="name">Name</label>
+          <input id="name" maxlength="100" required>
+          <label for="phone">Phone number</label>
+          <input id="phone" type="tel" maxlength="25" required>
+          <label for="district">District</label>
+          <input id="district" maxlength="100" required>
+          <button id="create-button" type="submit">Create code</button>
+        </form>
+      </div>
+      <div class="panel">
+        <h2>Referral codes</h2>
+        <p>Credits accrue at ₹200 once per referred account after an active paid purchase. This page tracks accrued rewards; it does not issue payouts.</p>
+        <p>Play Store links prefill the code after a new Google Play installation. If the app is already installed, share the code for manual entry.</p>
+        <div id="records"></div>
+      </div>
+    </section>
+    <p id="status" role="status" aria-live="polite"></p>
+  </main>
+  <script>
+    const url = 'https://dsvapacndcszdgmvyaub.supabase.co';
+    const anonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRzdmFwYWNuZGNzemRnbXZ5YXViIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyMTQ3NDksImV4cCI6MjA5OTc5MDc0OX0.fDpPlp9nmdtgbkdADlx-9pALvZxDIftKlwYkxvSHSxA';
+    const client = window.supabase.createClient(url, anonKey, { auth: { persistSession: false } });
+    const byId = (id) => document.getElementById(id);
+    function setStatus(message, error = false) {
+      byId('status').textContent = message;
+      byId('status').classList.toggle('error', error);
+    }
+    async function gateway(method, body) {
+      const { data, error } = await client.auth.getSession();
+      if (error) throw error;
+      if (!data.session) throw new Error('Your session has ended. Sign in again.');
+      const response = await fetch(url + '/functions/v1/admin-gateway/manual-referrers', {
+        method,
+        headers: { apikey: anonKey, Authorization: 'Bearer ' + data.session.access_token, 'Content-Type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined,
+        cache: 'no-store'
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'The admin request failed.');
+      return result;
+    }
+    function storeLink(code) {
+      const link = new URL('https://play.google.com/store/apps/details');
+      link.searchParams.set('id', 'com.bnwdevs.alliancematrimony');
+      link.searchParams.set('referrer', new URLSearchParams({ referral_code: code }).toString());
+      return link.toString();
+    }
+    async function refresh() {
+      const result = await gateway('GET');
+      const records = byId('records');
+      records.replaceChildren();
+      if (!result.referrers.length) records.textContent = 'No referral codes yet.';
+      for (const referrer of result.referrers) {
+        const record = document.createElement('div');
+        record.className = 'record';
+        const title = document.createElement('strong');
+        title.textContent = referrer.name + ' — ' + referrer.code;
+        const details = document.createElement('p');
+        details.textContent = referrer.phone + ' · ' + referrer.district;
+        const counts = document.createElement('p');
+        counts.textContent = referrer.signups + ' signups · ' + referrer.rewarded + ' paid referrals · ₹' + referrer.credits + ' accrued';
+        const link = storeLink(referrer.code);
+        const copyCode = document.createElement('button');
+        copyCode.type = 'button';
+        copyCode.className = 'secondary';
+        copyCode.textContent = 'Copy code';
+        copyCode.addEventListener('click', () => copy(referrer.code, 'Code copied.'));
+        const copyLink = document.createElement('button');
+        copyLink.type = 'button';
+        copyLink.className = 'secondary';
+        copyLink.textContent = 'Copy Play Store link';
+        copyLink.addEventListener('click', () => copy(link, 'Play Store link copied.'));
+        const openLink = document.createElement('a');
+        openLink.href = link;
+        openLink.target = '_blank';
+        openLink.rel = 'noopener noreferrer';
+        openLink.textContent = 'Open Play Store';
+        record.append(title, details, counts, copyCode, copyLink, openLink);
+        records.append(record);
+      }
+    }
+    async function copy(value, message) {
+      try {
+        await navigator.clipboard.writeText(value);
+        setStatus(message);
+      } catch (error) {
+        setStatus('Could not copy. Please try again or open the Play Store link.', true);
+      }
+    }
+    function signedOut() {
+      byId('password').value = '';
+      byId('records').replaceChildren();
+      byId('create-form').reset();
+      byId('login-panel').hidden = false;
+      byId('referral-panel').hidden = true;
+      byId('sign-out').hidden = true;
+    }
+    byId('login-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      byId('login-button').disabled = true;
+      setStatus('Signing in...');
+      try {
+        const { error } = await client.auth.signInWithPassword({
+          email: byId('email').value.trim(), password: byId('password').value
+        });
+        if (error) throw error;
+        await refresh();
+        byId('password').value = '';
+        byId('login-panel').hidden = true;
+        byId('referral-panel').hidden = false;
+        byId('sign-out').hidden = false;
+        setStatus('');
+      } catch (error) {
+        await client.auth.signOut();
+        signedOut();
+        setStatus(error.message || 'Sign in failed.', true);
+      } finally {
+        byId('login-button').disabled = false;
+      }
+    });
+    byId('create-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      byId('create-button').disabled = true;
+      setStatus('Creating code...');
+      let createdCode = '';
+      try {
+        const result = await gateway('POST', {
+          name: byId('name').value.trim(), phone: byId('phone').value.trim(),
+          district: byId('district').value.trim()
+        });
+        createdCode = result.referrer.code;
+        byId('create-form').reset();
+        await refresh();
+        setStatus('Created code ' + createdCode + '.');
+      } catch (error) {
+        setStatus(createdCode
+          ? 'Code ' + createdCode + ' was created, but the list could not be refreshed. Sign in again to view it.'
+          : (error.message || 'Could not create the referral code.'), true);
+      } finally {
+        byId('create-button').disabled = false;
+      }
+    });
+    byId('sign-out').addEventListener('click', async () => {
+      const { error } = await client.auth.signOut();
+      if (error) { setStatus(error.message, true); return; }
+      signedOut();
+      setStatus('Signed out.');
+    });
+  </script>
+</body>
+</html>

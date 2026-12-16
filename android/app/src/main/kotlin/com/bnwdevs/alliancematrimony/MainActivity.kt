@@ -57,6 +57,32 @@ class MainActivity : FlutterFragmentActivity() {
             "alliancematrimony/install_referrer"
         ).setMethodCallHandler { call, result ->
             when (call.method) {
+                "getReferralCode" -> {
+                    val referrer = InstallReferrerClient.newBuilder(this).build()
+                    referrer.startConnection(object : InstallReferrerStateListener {
+                        override fun onInstallReferrerSetupFinished(code: Int) {
+                            try {
+                                if (code != InstallReferrerClient.InstallReferrerResponse.OK) {
+                                    result.error("install_referrer", "Unable to read Google Play install referrer.", null)
+                                    return
+                                }
+                                val raw = referrer.installReferrer.installReferrer
+                                val referralCode = Uri.parse("https://example.invalid/?$raw")
+                                    .getQueryParameter("referral_code")
+                                result.success(referralCode?.takeIf {
+                                    Regex("^EXT[A-F0-9]{16}$").matches(it)
+                                })
+                            } catch (error: android.os.RemoteException) {
+                                result.error("install_referrer", "Unable to read Google Play install referrer.", null)
+                            } catch (error: IllegalStateException) {
+                                result.error("install_referrer", "Unable to read Google Play install referrer.", null)
+                            } finally {
+                                referrer.endConnection()
+                            }
+                        }
+                        override fun onInstallReferrerServiceDisconnected() {}
+                    })
+                }
                 "getProfileCode" -> {
                     val preferences = getSharedPreferences("guest_profile_referrer", MODE_PRIVATE)
                     if (preferences.getBoolean("handled", false)) {

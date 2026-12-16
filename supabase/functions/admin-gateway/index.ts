@@ -90,6 +90,28 @@ Deno.serve(async (request) => {
     if (isProfileDeletion) {
       return await deleteProfileAccount(admin, resourceId, actorId);
     }
+    if (resource === 'manual-referrers' && !resourceId && request.method === 'GET') {
+      const { data, error } = await admin.rpc('list_manual_referrers');
+      if (error) throw error;
+      return json({ referrers: data });
+    }
+    if (resource === 'manual-referrers' && !resourceId && request.method === 'POST') {
+      const body = await request.json();
+      const name = typeof body.name === 'string' ? body.name.trim() : '';
+      const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
+      const district = typeof body.district === 'string' ? body.district.trim() : '';
+      const phoneDigits = phone.replace(/[^0-9]/g, '');
+      if (!name || name.length > 100 || phone.length > 25 ||
+          !/^\+?[0-9 ()-]+$/.test(phone) || phoneDigits.length < 6 || phoneDigits.length > 15 ||
+          !district || district.length > 100) {
+        return json({ error: 'Enter a name, phone number and district.' }, 400);
+      }
+      const { data, error } = await admin.rpc('create_manual_referrer', {
+        p_name: name, p_phone: phone, p_district: district,
+      });
+      if (error) throw error;
+      return json({ referrer: data }, 201);
+    }
     if (resource === 'users' && request.method === 'GET' && !resourceId) {
       return await listUsers(admin, url.searchParams);
     }
