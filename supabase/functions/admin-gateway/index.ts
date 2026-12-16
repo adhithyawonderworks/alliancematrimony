@@ -33,7 +33,7 @@ const ADMIN_EDITABLE_FIELDS = [
   'referral_credits',
 ] as const;
 
-/// The profile-search routes also allow confirmed statistics administrators.
+/// Selected website routes also allow confirmed statistics administrators.
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
@@ -51,6 +51,8 @@ Deno.serve(async (request) => {
     segments.length <= 2 && request.method === 'GET';
   const isProfileDeletion = resource === 'profile-search' &&
     segments.length === 2 && Boolean(resourceId) && request.method === 'DELETE';
+  const isManualReferrals = resource === 'manual-referrers' &&
+    segments.length === 1 && ['GET', 'POST'].includes(request.method);
 
   try {
     const hasTrustedServerKey = Boolean(adminApiKey && providedKey === adminApiKey);
@@ -67,7 +69,7 @@ Deno.serve(async (request) => {
       actorId = data.user.id;
       if (data.user.app_metadata?.admin !== true) {
         const origin = request.headers.get('origin') ?? '';
-        if ((!isProfileSearch && !isProfileDeletion) || !data.user.email_confirmed_at ||
+        if ((!isProfileSearch && !isProfileDeletion && !isManualReferrals) || !data.user.email_confirmed_at ||
             !['https://www.alliancematrimony.online', 'https://alliancematrimony.online'].includes(origin)) {
           return json({ error: 'Admin access required' }, 403);
         }
