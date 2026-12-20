@@ -28,15 +28,11 @@
   <main>
     <div class="brand">Alliance Matrimony</div>
     <h1>My Revenue</h1>
-    <p>Enter your registered phone number and private revenue code. Name and district are optional.</p>
+    <p>Enter your registered phone number and private revenue code.</p>
     <section class="panel">
       <form id="form">
-        <label for="name">Name (optional)</label>
-        <input id="name" maxlength="100" autocomplete="name">
         <label for="phone">Phone number</label>
         <input id="phone" type="tel" maxlength="25" autocomplete="tel" required>
-        <label for="district">District (optional)</label>
-        <input id="district" maxlength="100" autocomplete="address-level2">
         <label for="code">Private revenue code</label>
         <input id="code" type="password" maxlength="36" autocomplete="off" spellcheck="false" required>
         <p>New codes have 8 characters starting with REVN. Previously issued codes remain valid.</p>
@@ -47,7 +43,7 @@
       <p id="status" role="status" aria-live="polite"></p>
     </section>
     <section id="result" class="panel" hidden aria-live="polite">
-      <h2>Revenue for <span id="result-month"></span></h2>
+      <h2 id="result-heading"></h2>
       <p class="amount" id="amount"></p>
       <p id="count"></p>
       <p>Rewards are counted in the month they were earned, using India time. This is accrued income, not confirmation of payment.</p>
@@ -75,22 +71,22 @@
           method: 'POST',
           headers: { apikey: anonKey, 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            name: byId('name').value.trim(), phone: byId('phone').value.trim(),
-            district: byId('district').value.trim(), revenue_code: byId('code').value.trim(),
-            month
+            phone: byId('phone').value.trim(), revenue_code: byId('code').value.trim(), month
           }),
           cache: 'no-store'
         });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || 'Could not load revenue.');
-        if (!Number.isSafeInteger(result.amount_inr) || !Number.isSafeInteger(result.paid_referrals)) {
+        if (typeof result.name !== 'string' || !result.name.trim() ||
+            !Number.isSafeInteger(result.amount_inr) || !Number.isSafeInteger(result.paid_referrals)) {
           throw new Error('Invalid revenue response.');
         }
-        byId('result-month').textContent = month;
+        byId('result-heading').textContent =
+          result.name + ', your revenue from registrations for ' + month + ' is';
         byId('amount').textContent = new Intl.NumberFormat('en-IN', {
           style: 'currency', currency: 'INR', maximumFractionDigits: 0
         }).format(result.amount_inr);
-        byId('count').textContent = result.paid_referrals + ' paid referrals';
+        byId('count').textContent = result.paid_referrals + ' rewarded referrals';
         byId('result').hidden = false;
         byId('status').textContent = '';
       } catch (error) {

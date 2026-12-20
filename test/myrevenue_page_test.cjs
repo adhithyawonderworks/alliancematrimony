@@ -22,23 +22,40 @@ function setup(response) {
     Intl, Date, Number,
   });
   for (const [id, value] of Object.entries({
-    name: 'Test', phone: '9876543210', district: 'Test District',
-    code: 'REVNA1B2', month: '2026-12',
+    phone: '9876543210', code: 'REVNA1B2', month: '2026-12',
   })) element(id).value = value;
-  return { element, calls };
+  return { html, element, calls };
 }
 
-test('shows selected month revenue without putting the private code in the URL', async () => {
-  const { element, calls } = setup({
-    ok: true, json: async () => ({ amount_inr: 400, paid_referrals: 2 }),
+test('shows name and monthly earnings without asking for name or district', async () => {
+  const { html, element, calls } = setup({
+    ok: true, json: async () => ({ name: 'Test Referrer', amount_inr: 400, paid_referrals: 2 }),
   });
+  assert.doesNotMatch(html, /id="(?:name|district)"/);
   await element('form').listeners.submit({ preventDefault() {} });
   assert.equal(element('result').hidden, false);
-  assert.equal(element('result-month').textContent, '2026-12');
+  assert.equal(element('result-heading').textContent,
+    'Test Referrer, your revenue from registrations for 2026-12 is');
   assert.match(element('amount').textContent, /400/);
-  assert.equal(element('count').textContent, '2 paid referrals');
+  assert.equal(element('count').textContent, '2 rewarded referrals');
   assert.equal(calls[0].url.includes('REVN'), false);
-  assert.equal(JSON.parse(calls[0].options.body).revenue_code, element('code').value);
+  const body = JSON.parse(calls[0].options.body);
+  assert.deepEqual(Object.keys(body).sort(), ['month', 'phone', 'revenue_code']);
+  assert.equal(body.revenue_code, element('code').value);
+});
+
+test('shows zero income and rejects an incomplete server response', async () => {
+  const success = setup({
+    ok: true, json: async () => ({ name: 'Test Referrer', amount_inr: 0, paid_referrals: 0 }),
+  });
+  await success.element('form').listeners.submit({ preventDefault() {} });
+  assert.equal(success.element('result').hidden, false);
+  assert.equal(success.element('count').textContent, '0 rewarded referrals');
+
+  const missingName = setup({ ok: true, json: async () => ({ amount_inr: 0, paid_referrals: 0 }) });
+  await missingName.element('form').listeners.submit({ preventDefault() {} });
+  assert.equal(missingName.element('result').hidden, true);
+  assert.equal(missingName.element('status').textContent, 'Invalid revenue response.');
 });
 
 test('hides prior revenue when the code does not match', async () => {
