@@ -35,7 +35,7 @@ test('shows name and monthly earnings without asking for name or district', asyn
   await element('form').listeners.submit({ preventDefault() {} });
   assert.equal(element('result').hidden, false);
   assert.equal(element('result-heading').textContent,
-    'Test Referrer, your revenue from registrations for 2026-12 is');
+    'Test Referrer, your referral income for 2026-12 is');
   assert.match(element('amount').textContent, /400/);
   assert.equal(element('count').textContent, '2 rewarded referrals');
   assert.equal(calls[0].url.includes('REVN'), false);

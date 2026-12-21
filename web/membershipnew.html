@@ -231,7 +231,8 @@
           var response = await invoke('activate-membership', {
             email: data.email,
             phone: data.phone,
-            firstname: data.firstname
+            firstname: data.firstname,
+            referralCode: data.referralCode
           });
           currentOrderRef = response.order_reference || ('ORDER-' + Date.now());
           say('');

@@ -48,8 +48,8 @@ function membershipPage(search, hash = '') {
   return { element, calls };
 }
 
-test('prefilled app details are locked and submitted for payment', async () => {
-  const page = membershipPage('?profile_completion=1&name=Test+User&email=test%40example.test&phone=9876543210');
+test('prefilled app details and website referral code are submitted for payment', async () => {
+  const page = membershipPage('?profile_completion=1&name=Test+User&email=test%40example.test&phone=9876543210&referral_code=EXT123ABC');
   assert.equal(page.element('name').value, 'Test User');
   assert.equal(page.element('name').readOnly, true);
   assert.equal(page.element('email').readOnly, true);
@@ -58,6 +58,7 @@ test('prefilled app details are locked and submitted for payment', async () => {
   assert.equal(page.calls[0].name, 'activate-membership');
   assert.equal(page.calls[0].body.phone, '9876543210');
   assert.equal(page.calls[0].body.email, 'test@example.test');
+  assert.equal(page.calls[0].body.referralCode, 'EXT123ABC');
 });
 
 test('prefilled fragment details are locked but missing fields stay editable', () => {

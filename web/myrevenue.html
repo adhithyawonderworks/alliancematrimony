@@ -82,7 +82,7 @@
           throw new Error('Invalid revenue response.');
         }
         byId('result-heading').textContent =
-          result.name + ', your revenue from registrations for ' + month + ' is';
+          result.name + ', your referral income for ' + month + ' is';
         byId('amount').textContent = new Intl.NumberFormat('en-IN', {
           style: 'currency', currency: 'INR', maximumFractionDigits: 0
         }).format(result.amount_inr);

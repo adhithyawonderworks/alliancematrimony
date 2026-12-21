@@ -93,6 +93,22 @@ Deno.serve(async (request) => {
       if (error) throw error;
     }
 
+    if (referralCode) {
+      const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+      if (!serviceRoleKey) {
+        return json({ error: 'Referral rewards are temporarily unavailable' }, 500);
+      }
+      const admin = createClient(supabaseUrl, serviceRoleKey);
+      const { error } = await admin.rpc('record_manual_referral_click', {
+        p_referral_code: referralCode,
+        p_email: email,
+        p_phone: phone,
+        p_order_reference: txnid,
+        p_user_id: userId,
+      });
+      if (error) throw error;
+    }
+
     const hashSequence = [
       merchantKey,
       txnid,
